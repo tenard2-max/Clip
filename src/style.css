@@ -560,6 +560,43 @@ body.runner-mode {
   align-items: flex-start;
 }
 
+.runner-hud-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.sound-btn {
+  pointer-events: auto;
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 180, 90, 0.45);
+  background: rgba(18, 14, 24, 0.72);
+  color: var(--gold-soft);
+  font-size: 1.25rem;
+  line-height: 1;
+  touch-action: manipulation;
+}
+
+.runner-go {
+  pointer-events: none;
+  margin: 0.35rem auto 0;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  letter-spacing: 0.12em;
+  color: var(--gold-soft);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+  text-align: center;
+}
+
+.runner-go[hidden] {
+  display: none !important;
+}
+
 .runner-hud-bottom {
   margin-top: auto;
 }

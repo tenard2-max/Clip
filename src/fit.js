@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 /**
  * 리그마다 다른 본 이름을 슬롯 의미로 맞춘다.
@@ -193,6 +194,111 @@ export function visualBounds(root, maxPoints = 3500) {
     return { box: fallback, points };
   }
   return { box, points };
+}
+
+/**
+ * SkeletonUtils.clone 은 공유 본 역행렬을 두고, bind() 가 bindMatrixInverse 를
+ * 단위행렬로 덮어쓴다. 아머처 스케일이 100인 쿼터니우스처럼 월드 스케일과
+ * 바인드 역행렬이 어긋나면 스킨 결과가 수십 배로 커진다.
+ * 원본의 바인드 역행렬을 복사한 뒤 updateMatrixWorld 로 부착 모드 역행렬을 다시 맞춘다.
+ */
+export function cloneCharacter(source) {
+  const srcMeshes = [];
+  source.traverse((obj) => {
+    if (obj.isSkinnedMesh) srcMeshes.push(obj);
+  });
+  const cloned = cloneSkinned(source);
+  const dstMeshes = [];
+  cloned.traverse((obj) => {
+    if (obj.isSkinnedMesh) dstMeshes.push(obj);
+  });
+  const count = Math.min(srcMeshes.length, dstMeshes.length);
+  for (let i = 0; i < count; i++) {
+    const src = srcMeshes[i];
+    const dst = dstMeshes[i];
+    dst.bindMode = src.bindMode;
+    dst.bindMatrix.copy(src.bindMatrix);
+    dst.bindMatrixInverse.copy(src.bindMatrixInverse);
+    dst.skeleton.boneInverses = src.skeleton.boneInverses.map((m) => m.clone());
+  }
+  cloned.updateMatrixWorld(true);
+  return cloned;
+}
+
+const FACE_MAT = /eye|face|pupil|iris|teeth|mouth|brow|lash|nose/i;
+
+/** 얼굴로 보이는 메시가 몸 중심에서 어느 쪽(+X/+Z)으로 치우쳤는지. */
+export function faceDirectionXZ(root) {
+  root.updateMatrixWorld(true);
+  const { box } = visualBounds(root);
+  const cx = (box.min.x + box.max.x) * 0.5;
+  const cz = (box.min.z + box.max.z) * 0.5;
+  let sx = 0;
+  let sz = 0;
+  let n = 0;
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    if (!mats.some((m) => m && FACE_MAT.test(m.name || ''))) return;
+    const pos = obj.geometry.attributes.position;
+    const skinned = Boolean(obj.isSkinnedMesh && obj.skeleton);
+    if (skinned) obj.skeleton.update();
+    const step = Math.max(1, Math.floor(pos.count / 70));
+    for (let i = 0; i < pos.count; i += step) {
+      _v.fromBufferAttribute(pos, i);
+      if (skinned) obj.applyBoneTransform(i, _v);
+      obj.localToWorld(_v);
+      if (!Number.isFinite(_v.x) || !Number.isFinite(_v.z)) continue;
+      sx += _v.x;
+      sz += _v.z;
+      n += 1;
+    }
+  });
+  if (n < 8) return { x: 0, z: 1, known: false };
+  return { x: sx / n - cx, z: sz / n - cz, known: true };
+}
+
+/** 얼굴 방향을 wantPositiveZ 쪽(+Z 또는 -Z)으로 돌리는 Y 회전. */
+export function yawToFace(dir, wantPositiveZ) {
+  const len = Math.hypot(dir.x, dir.z);
+  if (len < 1e-3) return wantPositiveZ ? 0 : Math.PI;
+  let yaw = -Math.atan2(dir.x, dir.z);
+  if (!wantPositiveZ) yaw += Math.PI;
+  return yaw;
+}
+
+const RUNNER_HEIGHT = 1.8;
+
+/**
+ * 포즈가 적용된 스킨 꼭짓점으로 키를 재고 1.8에 맞춘 뒤 발을 바닥에 붙인다.
+ * 달리기 카메라는 +Z에 있으므로 얼굴은 -Z(트랙 앞)를 보게 한다.
+ * 호출 전에 mixer.update 로 첫 포즈를 넣어 두면 그 자세 기준으로 맞춘다.
+ */
+export function fitRunnerAvatar(model) {
+  model.rotation.set(0, 0, 0);
+  model.position.set(0, 0, 0);
+  model.updateMatrixWorld(true);
+  let { box } = visualBounds(model);
+  let height = box.getSize(_size).y;
+  if (!(height > 0.05) || !Number.isFinite(height)) {
+    const bones = boneBounds(model);
+    height = bones ? bones.getSize(_size).y : RUNNER_HEIGHT;
+  }
+  const factor = RUNNER_HEIGHT / Math.max(height, 0.01);
+  if (Number.isFinite(factor) && factor > 0 && factor < 800 && Math.abs(factor - 1) > 0.02) {
+    model.scale.multiplyScalar(factor);
+  }
+  model.updateMatrixWorld(true);
+  ({ box } = visualBounds(model));
+  if (Number.isFinite(box.min.y)) model.position.y -= box.min.y;
+  const face = faceDirectionXZ(model);
+  model.rotation.y = yawToFace(face, false);
+  model.updateMatrixWorld(true);
+  ({ box } = visualBounds(model));
+  if (Number.isFinite(box.min.y) && Math.abs(box.min.y) > 0.02) {
+    model.position.y -= box.min.y;
+  }
+  return model.position.y;
 }
 
 function centroid(points, target) {

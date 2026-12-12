@@ -83,8 +83,12 @@ app.innerHTML = `
       <p class="runner-notice" id="runnerNotice" hidden></p>
       <div class="runner-hud-top">
         <div class="runner-stat" id="runnerScore">점수 0</div>
-        <div class="runner-help">←→ 레인 · Space 점프 · Esc 종료</div>
+        <div class="runner-hud-tools">
+          <div class="runner-help">←→ 레인 · Space 점프 · M 음소거 · Esc 종료</div>
+          <button class="sound-btn" id="btnRunnerSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
+        </div>
       </div>
+      <p class="runner-go" id="runnerGo" hidden>GO!</p>
       <div class="runner-hud-bottom">
         <div class="runner-stat" id="runnerDist">거리 0m</div>
         <div class="runner-stat" id="runnerSpeed">속도 0</div>
@@ -147,6 +151,8 @@ const runnerLoading = document.querySelector('#runnerLoading');
 const runnerLoadingText = document.querySelector('#runnerLoadingText');
 const runnerLoadFill = document.querySelector('#runnerLoadFill');
 const runnerNotice = document.querySelector('#runnerNotice');
+const runnerGo = document.querySelector('#runnerGo');
+const btnRunnerSound = document.querySelector('#btnRunnerSound');
 
 function isTouchUi() {
   return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -162,7 +168,7 @@ function syncTouchUi() {
   if (runnerHelp) {
     runnerHelp.textContent = touch
       ? '스와이프 레인 · 탭/위로 점프'
-      : '←→ 레인 · Space 점프 · Esc 종료';
+      : '←→ 레인 · Space 점프 · M 음소거 · Esc 종료';
   }
 }
 
@@ -199,6 +205,15 @@ const runner = new RunnerGame(world, {
     runnerNotice.textContent = text || '';
     if (text) setStatus(text, true);
   },
+  onHint: (text) => {
+    runnerGo.hidden = false;
+    runnerGo.textContent = text || 'GO!';
+    clearTimeout(runnerGo._timer);
+    runnerGo._timer = setTimeout(() => {
+      runnerGo.hidden = true;
+    }, 1600);
+  },
+  onMute: () => syncSoundButton(),
   onHud: (info) => {
     runnerScore.textContent = `점수 ${info.score}`;
     runnerDist.textContent = `거리 ${info.distance}m`;
@@ -212,6 +227,15 @@ const runner = new RunnerGame(world, {
   },
 });
 window.__armory = { world, equip, runner };
+
+function syncSoundButton() {
+  const muted = runner.audio.muted;
+  btnRunnerSound.textContent = muted ? '🔇' : '🔊';
+  btnRunnerSound.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+  btnRunnerSound.setAttribute('aria-pressed', muted ? 'true' : 'false');
+}
+
+syncSoundButton();
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
@@ -535,6 +559,7 @@ function closeRunnerPicker() {
 async function enterRunner(characterId) {
   const character = getCharacter(characterId);
   if (!character) return;
+  runner.audio.primeFromGesture();
   closeRunnerPicker();
   busy = true;
   setStatus(`${character.name} 으로 달리기 준비…`);
@@ -566,6 +591,7 @@ async function enterRunner(characterId) {
 }
 
 function leaveRunner() {
+  runner.audio.onRunStop();
   if (runner.active) runner.stop(false);
   runnerMode = false;
   document.body.classList.remove('runner-mode');
@@ -588,12 +614,27 @@ async function restartRunner() {
 
 document.querySelector('#btnRunner').addEventListener('click', () => openRunnerPicker());
 document.querySelector('#btnRunnerCancel').addEventListener('click', () => closeRunnerPicker());
-document.querySelector('#btnRunnerExit').addEventListener('click', () => leaveRunner());
-document.querySelector('#btnRunnerRetry').addEventListener('click', () => restartRunner());
+document.querySelector('#btnRunnerExit').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRunner();
+});
+document.querySelector('#btnRunnerRetry').addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.play('button');
+  restartRunner();
+});
 document.querySelector('#btnLaneLeft').addEventListener('click', () => runner.shiftLane(-1));
 document.querySelector('#btnLaneRight').addEventListener('click', () => runner.shiftLane(1));
 document.querySelector('#btnJump').addEventListener('click', () => runner.jump());
-document.querySelector('#btnRunnerPause').addEventListener('click', () => leaveRunner());
+document.querySelector('#btnRunnerPause').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRunner();
+});
+btnRunnerSound.addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.toggle();
+  syncSoundButton();
+});
 
 runnerPickList.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-run-id]');

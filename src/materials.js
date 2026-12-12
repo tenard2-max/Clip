@@ -22,6 +22,7 @@ function polishMaterial(mat, isArmor) {
   if (!mat || !mat.isMaterial) return mat;
 
   tuneMaps(mat);
+  liftFlatPhong(mat);
 
   if (!mat.isMeshStandardMaterial && !mat.isMeshPhysicalMaterial) {
     return mat;
@@ -122,6 +123,40 @@ function tuneMaps(mat) {
     }
     tex.needsUpdate = true;
   }
+}
+
+/**
+ * FBX Phong 을 glTF 로 옮기면 텍스처 없는 색이 0.01 근처로 깔려
+ * ACES 톤매핑에서 머리·팔이 검게 보인다. 색상 비는 유지하고 밝기만 올린다.
+ * 버텍스 컬러·알베도 맵이 있으면 손대지 않는다.
+ */
+function liftFlatPhong(mat) {
+  const fb = mat.userData?.fromFBX;
+  if (!fb || fb.isTruePBR !== false) return;
+  if (mat.map || mat.vertexColors) return;
+  if (!mat.color) return;
+  const max = Math.max(mat.color.r, mat.color.g, mat.color.b);
+  if (max >= 0.2) {
+    if (/gold/i.test(mat.name || '')) {
+      mat.metalness = Math.max(mat.metalness ?? 0, 0.65);
+      mat.roughness = Math.min(mat.roughness ?? 0.5, 0.38);
+    }
+    return;
+  }
+  const min = Math.min(mat.color.r, mat.color.g, mat.color.b);
+  const chroma = max - min;
+  if (/skin/i.test(mat.name || '') && chroma < 0.04) {
+    mat.color.setRGB(0.74, 0.55, 0.42);
+  } else if (max < 0.004) {
+    mat.color.setRGB(0.45, 0.45, 0.45);
+  } else {
+    const scale = 0.58 / max;
+    mat.color.r = Math.min(1, mat.color.r * scale);
+    mat.color.g = Math.min(1, mat.color.g * scale);
+    mat.color.b = Math.min(1, mat.color.b * scale);
+  }
+  mat.roughness = Math.max(mat.roughness ?? 0.5, 0.72);
+  mat.metalness = Math.min(mat.metalness ?? 0, 0.04);
 }
 
 /** 메탈니스·이름·알베도로 금속 여부를 추정한다. */

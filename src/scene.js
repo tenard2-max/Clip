@@ -59,20 +59,20 @@ export function createScene(canvas) {
     0.1,
     100,
   );
-  camera.position.set(2.35, 1.55, 3.25);
+  camera.position.set(0.35, 1.42, 3.55);
 
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 1.0, 0);
+  controls.target.set(0, 1.05, 0);
   controls.enableDamping = true;
   controls.minDistance = 1.2;
   controls.maxDistance = 8;
   controls.maxPolarAngle = Math.PI * 0.49;
 
   // IBL이 주 조명, 디렉셔널은 하이라이트·그림자용으로만 (발산 강도 50% 축소)
-  const hemi = new THREE.HemisphereLight(0xfff0dd, 0x1a1524, 0.14);
+  const hemi = new THREE.HemisphereLight(0xfff0dd, 0x2a2438, 0.38);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xffe2c4, 0.775);
+  const key = new THREE.DirectionalLight(0xffe2c4, 1.05);
   key.position.set(3.8, 6.2, 2.8);
   key.castShadow = true;
   key.shadow.mapSize.set(mobile ? 512 : 2048, mobile ? 512 : 2048);
@@ -164,7 +164,9 @@ export function createScene(canvas) {
   window.visualViewport?.addEventListener('resize', resize);
 
   function renderFrame() {
-    controls.update();
+    // 달리기는 카메라를 직접 옮긴다. 켜진 오빗 컨트롤의 update 가
+    // 그 위치를 다시 덮어 바깥 레인이 화면 밖으로 밀린다.
+    if (controls.enabled) controls.update();
     if (mobile) renderer.render(scene, camera);
     else composer.render();
   }
@@ -241,6 +243,7 @@ function downscaleSceneTextures(root) {
     for (const mat of mats) {
       for (const key of Object.keys(mat)) {
         const value = mat[key];
+        // 버텍스 컬러만 있는 재질은 텍스처가 없어 여기까지 오지 않는다.
         if (!value?.isTexture || seen.has(value) || !value.image) continue;
         seen.add(value);
         const big = Math.max(value.image.width || 0, value.image.height || 0);

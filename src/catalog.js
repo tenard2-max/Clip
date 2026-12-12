@@ -363,7 +363,7 @@ export function getCharacter(id) {
 
 /** Vite base가 `./` 여도, 하위 경로에 올려도 public 파일이 맞게 열린다. */
 export function publicAsset(path) {
-  const base = import.meta.env.BASE_URL ?? './';
+  const base = import.meta.env?.BASE_URL ?? './';
   return `${base}${String(path).replace(/^\//, '')}`;
 }
 

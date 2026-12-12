@@ -1,7 +1,15 @@
 import * as THREE from 'three';
-import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { armorUrl, characterUrl, getArmor } from './catalog.js';
-import { boneBounds, computeLandmarks, findSlotBone, prepareProp, visualBounds } from './fit.js';
+import {
+  boneBounds,
+  cloneCharacter,
+  computeLandmarks,
+  faceDirectionXZ,
+  findSlotBone,
+  prepareProp,
+  visualBounds,
+  yawToFace,
+} from './fit.js';
 import { loadGltf } from './scene.js';
 
 const SLOTS = ['helmet', 'chest', 'legs', 'shield', 'weapon'];
@@ -71,7 +79,7 @@ export class EquipController {
   async #loadCached(url, role = 'prop', options = {}) {
     if (this.cache.has(url)) {
       options.onProgress?.({ loaded: 1, total: 1 });
-      return cloneSkinned(this.cache.get(url));
+      return cloneCharacter(this.cache.get(url));
     }
     const gltf = await loadGltf(this.loader, url, { role, ...options });
     if (options.signal?.aborted) {
@@ -79,7 +87,7 @@ export class EquipController {
     }
     this.cache.set(url, gltf.scene);
     this.cache.set(`${url}::anims`, gltf.animations ?? []);
-    return cloneSkinned(gltf.scene);
+    return cloneCharacter(gltf.scene);
   }
 
   #getAnims(url) {
@@ -173,6 +181,8 @@ export class EquipController {
   }
 
   #normalizeCharacter(model) {
+    model.rotation.y = 0;
+    model.updateMatrixWorld(true);
     let measured = this.#measureBox(model);
     let height = Math.max(measured.box.getSize(new THREE.Vector3()).y, 0.01);
     const factor = 1.8 / height;
@@ -182,7 +192,10 @@ export class EquipController {
     }
     measured = this.#measureBox(model);
     model.position.y -= measured.box.min.y;
-    model.updateWorldMatrix(true, true);
+    model.updateMatrixWorld(true);
+    const face = faceDirectionXZ(model);
+    model.rotation.y = yawToFace(face, true);
+    model.updateMatrixWorld(true);
     measured = this.#measureBox(model);
     this.characterHeight = Math.max(measured.box.getSize(new THREE.Vector3()).y, 0.5);
     const mesh = visualBounds(model);

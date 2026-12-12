@@ -55,6 +55,11 @@ Studio Small 08 HDRI — Poly Haven CC0
 → https://polyhaven.com/a/studio_small_08  
 로컬: `public/env/studio_small_08_1k.hdr`
 
+## 달리기 BGM
+
+`public/audio/runner-bgm.mp3` — user-provided.  
+원본은 사용자가 넣은 `runner-bgm.mp3`(약 5.7MB, 48kHz)이고, 모바일·iOS Safari 재생을 위해 ffmpeg 로 44.1kHz · 112kbps MP3 로 다시 인코딩했다. 앞뒤의 짧은 무음은 잘랐고, 반복이 튀지 않게 아주 짧은 페이드를 넣었다. 효과음은 파일이 아니라 Web Audio 로 합성한다.
+
 ## 엔진
 
 - Three.js (MIT) · Vite (MIT)
