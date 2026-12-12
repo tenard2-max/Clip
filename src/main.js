@@ -268,7 +268,7 @@ async function withBusy(label, fn) {
   setStatus(label);
   try {
     await fn();
-    setStatus('완료');
+    setStatus(equip.fitNote ? `완료 · ${equip.fitNote}` : '완료');
   } catch (err) {
     console.error(err);
     setStatus(err?.message ?? '오류가 발생했습니다', true);
