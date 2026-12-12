@@ -8,8 +8,18 @@ import { ThirdPersonCamera } from './camera.js';
 import { clampBounds, resolveCapsuleColliders } from './collision.js';
 import { RpgInput } from './input.js';
 import { RUN_SPEED, WALK_SPEED, accelerate, cameraRelativeWish, turnToward } from './locomotion.js';
+import { levelFor, readRpgSave, writeRpgSave } from './progress.js';
 import { acceptQuest, createQuest, questLabel, registerItem, registerKill, turnInQuest } from './quest.js';
-import { MAP_LIMIT, NPC_LAYOUT, ORB_LAYOUT, SLIME_LAYOUT, SPAWN, buildValley } from './world.js';
+import {
+  MAP_LIMIT,
+  NPC_LAYOUT,
+  ORB_LAYOUT,
+  POTION_LAYOUT,
+  SLIME_LAYOUT,
+  SPAWN,
+  buildValley,
+  groundHeight,
+} from './world.js';
 
 const RADIUS = 0.42;
 const HEIGHT = 1.7;
@@ -120,8 +130,11 @@ export class RpgGame {
   attack() {
     if (!this.active || !this.ready || this.paused || this.won || this.dialogue) return false;
     if (this.attackCd > 0) return false;
-    this.attackCd = 0.46;
-    this.swing = 0.32;
+    const now = performance.now();
+    this.combo = now - (this._lastSwing || 0) < 760 ? Math.min(3, (this.combo || 1) + 1) : 1;
+    this._lastSwing = now;
+    this.attackCd = 0.34;
+    this.swing = 0.3;
     const hit = this.#strike();
     this.audio?.play(hit ? 'hit' : 'button');
     return true;
@@ -148,9 +161,13 @@ export class RpgGame {
     if (id === 'accept') acceptQuest(this.quest);
     if (id === 'turnin') {
       turnInQuest(this.quest);
+      this.xp += 40;
+      this.gold += 25;
+      this.reward = '경험치 40 · 금화 25';
       this.won = true;
       this.audio?.play('milestone');
     }
+    this.#save();
     this.#emit();
   }
 
@@ -159,6 +176,17 @@ export class RpgGame {
     this.paused = !this.paused;
     if (this.paused) this.input.releaseStick();
     this.#emit();
+  }
+
+  usePotion() {
+    if (!this.active || this.paused || this.won || this.potions <= 0 || this.hp >= this.maxHp) return false;
+    this.potions -= 1;
+    this.hp = Math.min(this.maxHp, this.hp + 40);
+    this.audio?.play('pickup');
+    this.#floater('+40', this.position.x, this.position.y + 1.8, this.position.z, '#ff8d8d');
+    this.#save();
+    this.#emit();
+    return true;
   }
 
   exit() {
@@ -178,6 +206,11 @@ export class RpgGame {
       facing: this.facing,
       hp: this.hp,
       maxHp: this.maxHp,
+      level: levelFor(this.xp || 0),
+      gold: this.gold || 0,
+      potions: this.potions || 0,
+      reward: this.reward || '',
+      combo: this.combo || 1,
       prompt: this.prompt,
       dialogue: this.dialogue
         ? {
@@ -221,14 +254,24 @@ export class RpgGame {
     this.won = false;
     this.placeholder = false;
     this.hp = this.maxHp;
-    this.quest = createQuest();
     this.dialogue = null;
     this.dialogKey += 1;
     this.prompt = '';
     this.attackCd = 0;
     this.swing = 0;
+    this.combo = 1;
     this.hurtTimer = 1.1;
-    this.position.set(SPAWN.x, 0, SPAWN.z);
+    this.stepT = 0;
+    this.windT = 2;
+    this._clock = 0;
+    this.floaters = [];
+    const saved = readRpgSave();
+    this.quest = saved?.quest?.phase ? { ...createQuest(), ...saved.quest } : createQuest();
+    this.xp = Number(saved?.xp) || 0;
+    this.gold = Number(saved?.gold) || 0;
+    this.potions = Number(saved?.potions) || 0;
+    this.reward = '';
+    this.position.set(SPAWN.x, groundHeight(SPAWN.x, SPAWN.z), SPAWN.z);
     this.velocity.set(0, 0, 0);
     this.facing = SPAWN.facing;
     this.avatar = null;
@@ -242,7 +285,14 @@ export class RpgGame {
     this.root.clear();
     this.#setForgeVisible(false);
     const mobile = prefersMobile();
-    const valley = buildValley(mobile);
+    this.hooks.onLoading?.({ label: '골짜기를 꾸미는 중…' });
+    const valley = await buildValley(this.world.loader, mobile);
+    if (token !== this._token || !this.active) {
+      valley.group.traverse((obj) => obj.geometry?.dispose?.());
+      for (const material of valley.materials) material.dispose?.();
+      return;
+    }
+    this.valleyTick = valley.tick;
     this.root.add(valley.group);
     this.staticColliders = valley.colliders;
     this._owned.push(...valley.materials);
@@ -252,7 +302,7 @@ export class RpgGame {
     this.#usePlaceholder();
     this.#placeAvatar();
     this.world.controls.enabled = false;
-    this.world.camera.far = 90;
+    this.world.camera.far = 140;
     this.world.camera.updateProjectionMatrix();
     this.input.attach();
     this.#bindPointers();
@@ -264,11 +314,13 @@ export class RpgGame {
     await this.#loadCharacter(character, token);
     if (token !== this._token || !this.active) return;
     await this.#mountArmor(token);
+    this.#dressNpcs(token);
   }
 
   stop(notify = true) {
     this._token += 1;
     clearTimeout(this._loadTimer);
+    this.#save();
     this._charAbort?.abort();
     this._armorAbort?.abort();
     this.input.detach();
@@ -329,6 +381,7 @@ export class RpgGame {
     this.input.suspended = Boolean(this.dialogue);
     if (this.input.wasPressed('Attack')) this.attack();
     if (this.input.wasPressed('Interact')) this.interact();
+    if (this.input.wasPressed('KeyQ')) this.usePotion();
     this.attackCd = Math.max(0, this.attackCd - dt);
     this.swing = Math.max(0, this.swing - dt);
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
@@ -338,7 +391,8 @@ export class RpgGame {
     const wish = cameraRelativeWish(this.basis.fwdX, this.basis.fwdZ, this.basis.rightX, this.basis.rightZ, ix, iz);
     const moving = wish.amount > 0.12;
     const running = moving && this.input.running();
-    const speed = (running ? RUN_SPEED : WALK_SPEED) * (moving ? Math.max(wish.amount, 0.35) : 0);
+    let speed = (running ? RUN_SPEED : WALK_SPEED) * (moving ? Math.max(wish.amount, 0.35) : 0);
+    if (groundHeight(this.position.x, this.position.z) < -0.22) speed *= 0.62;
     const vel = accelerate(this.velocity.x, this.velocity.z, wish.x, wish.z, speed, dt);
     this.velocity.x = vel.x;
     this.velocity.z = vel.z;
@@ -349,17 +403,42 @@ export class RpgGame {
     resolveCapsuleColliders(this.position, RADIUS, HEIGHT, this.staticColliders);
     resolveCapsuleColliders(this.position, RADIUS, HEIGHT, this.#actorColliders());
     clampBounds(this.position, MAP_LIMIT);
-    this.position.y = 0;
+    this.position.y = groundHeight(this.position.x, this.position.z);
+    const movingNow = Math.hypot(this.velocity.x, this.velocity.z) > 0.35;
+    if (movingNow && !this.dialogue) {
+      this.stepT -= dt;
+      if (this.stepT <= 0) {
+        this.stepT = running ? 0.32 : 0.48;
+        this.audio?.play('step');
+      }
+    }
+    this.windT -= dt;
+    if (this.windT <= 0) {
+      this.windT = 6.5;
+      this.audio?.play('wind');
+    }
 
     if (!this.dialogue) {
       this.#updateSlimes(dt);
       this.#updateOrbs(dt);
+      this.#updatePotions(dt);
     }
     this.#updateSlash(dt);
+    this.#updateFloaters(dt);
+    this.#updateMarkers(dt);
+    for (const npc of this.npcs || []) npc.anim?.update(dt, { moving: false, running: false, attacking: false });
     this.#placeAvatar();
-    this.anim?.update(dt, { moving: Math.hypot(this.velocity.x, this.velocity.z) > 0.35, running, attacking: this.swing > 0 });
+    this.anim?.update(dt, {
+      moving: movingNow,
+      running,
+      attacking: this.swing > 0,
+      hurt: this.hurtTimer > 0.45,
+      dead: false,
+    });
     this.avatar?.updateMatrixWorld(true);
-    this.armor?.update();
+    this.armor?.update(this.avatar);
+    this._clock += dt;
+    this.valleyTick?.(this._clock);
     this.#followLight();
     this.rig.update(dt);
     this.prompt = this.#promptText();
@@ -383,9 +462,10 @@ export class RpgGame {
   #spawnActors(mobile) {
     this.npcs = NPC_LAYOUT.map((layout) => {
       const group = this.#person(layout.color, layout.role === 'elder');
-      group.position.set(layout.x, 0, layout.z);
+      group.position.set(layout.x, groundHeight(layout.x, layout.z), layout.z);
+      group.add(this.#nameTag(layout.name));
       this.root.add(group);
-      return { ...layout, mesh: group };
+      return { ...layout, mesh: group, body: group.userData.body, head: group.userData.head, hat: group.userData.hat };
     });
     const slimeMat = new THREE.MeshStandardMaterial({
       color: 0x67c15a,
@@ -398,7 +478,9 @@ export class RpgGame {
     this._owned.push(slimeMat, eyeMat, barMat);
     this.slimes = SLIME_LAYOUT.map((layout, index) => {
       const group = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, mobile ? 8 : 12, mobile ? 6 : 10), slimeMat);
+      const bodyMat = slimeMat.clone();
+      this._owned.push(bodyMat);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.46, mobile ? 8 : 12, mobile ? 6 : 10), bodyMat);
       body.scale.y = 0.7;
       body.position.y = 0.36;
       body.castShadow = !mobile;
@@ -409,7 +491,7 @@ export class RpgGame {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.06), barMat);
       bar.position.y = 1.05;
       group.add(body, eyeL, eyeR, bar);
-      group.position.set(layout.x, 0, layout.z);
+      group.position.set(layout.x, groundHeight(layout.x, layout.z), layout.z);
       this.root.add(group);
       return {
         ...layout,
@@ -423,6 +505,11 @@ export class RpgGame {
         homeZ: layout.z,
         phase: index * 1.7,
         attackCd: 0.6 + index * 0.2,
+        kx: 0,
+        kz: 0,
+        flash: 0,
+        respawn: 0,
+        questCounted: false,
       };
     });
     const orbMat = new THREE.MeshStandardMaterial({
@@ -435,9 +522,38 @@ export class RpgGame {
     this._owned.push(orbMat);
     this.orbs = ORB_LAYOUT.map((layout) => {
       const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), orbMat);
-      mesh.position.set(layout.x, 0.72, layout.z);
+      mesh.position.set(layout.x, groundHeight(layout.x, layout.z) + 0.72, layout.z);
       this.root.add(mesh);
       return { ...layout, mesh, taken: false, spin: Math.random() * 3 };
+    });
+    const potMat = new THREE.MeshStandardMaterial({
+      color: 0xd45353,
+      emissive: 0x6a1818,
+      emissiveIntensity: 0.7,
+      roughness: 0.35,
+    });
+    this._owned.push(potMat);
+    this.potionDrops = POTION_LAYOUT.map((layout) => {
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), potMat);
+      mesh.position.set(layout.x, groundHeight(layout.x, layout.z) + 0.55, layout.z);
+      this.root.add(mesh);
+      return { ...layout, mesh, taken: false, spin: Math.random() };
+    });
+    const markMat = new THREE.MeshStandardMaterial({
+      color: 0xf0d56a,
+      emissive: 0xc9a227,
+      emissiveIntensity: 0.8,
+    });
+    this._owned.push(markMat);
+    this.markers = [
+      ...this.npcs.filter((npc) => npc.role === 'elder').map((npc) => ({ id: 'elder', x: npc.x, z: npc.z })),
+      ...this.slimes.map((slime) => ({ id: slime.id, x: slime.homeX, z: slime.homeZ, slime })),
+      ...this.orbs.map((orb) => ({ id: orb.id, x: orb.x, z: orb.z, orb })),
+    ].map((item) => {
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), markMat);
+      mesh.position.set(item.x, groundHeight(item.x, item.z) + 1.8, item.z);
+      this.root.add(mesh);
+      return { ...item, mesh };
     });
     const slashMat = new THREE.MeshBasicMaterial({
       color: 0xfff1c2,
@@ -462,12 +578,35 @@ export class RpgGame {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), mat);
     head.position.y = 1.52;
     group.add(body, head);
+    group.userData.body = body;
+    group.userData.head = head;
     if (elder) {
       const hat = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.38, 6), mat);
       hat.position.y = 1.86;
       group.add(hat);
+      group.userData.hat = hat;
     }
     return group;
+  }
+
+  #nameTag(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(12,10,16,0.75)';
+    ctx.fillRect(16, 8, 224, 48);
+    ctx.fillStyle = '#f0dfab';
+    ctx.font = '600 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 32);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sprite.position.y = 2.25;
+    sprite.scale.set(1.5, 0.38, 1);
+    return sprite;
   }
 
   #actorColliders() {
@@ -582,7 +721,7 @@ export class RpgGame {
       }
       this.armor = armor;
       this.avatar.updateMatrixWorld(true);
-      armor.update();
+      armor.update(this.avatar);
       if (armor.mounted > 0) this.hooks.onNotice?.('장착한 장비를 가져왔습니다.');
     } catch (err) {
       if (err?.name !== 'AbortError') console.warn('[rpg] armor', err);
@@ -592,7 +731,7 @@ export class RpgGame {
   #placeAvatar() {
     if (!this.avatar) return;
     const bob = this.anim?.bob ?? (this.placeholder ? Math.sin(performance.now() / 160) * 0.03 : 0);
-    this.avatar.position.set(this.position.x, (this.fit?.footY ?? 0) + bob, this.position.z);
+    this.avatar.position.set(this.position.x, this.position.y + (this.fit?.footY ?? 0) + bob, this.position.z);
     this.avatar.rotation.y = (this.fit?.baseYaw ?? 0) + this.facing;
   }
 
@@ -607,17 +746,33 @@ export class RpgGame {
       const dist = Math.hypot(dx, dz);
       if (dist > ATTACK_RANGE) continue;
       if (dist > 1.25 && dx * fx + dz * fz < -0.2) continue;
-      slime.hp -= 20;
+      const dmg = [16, 16, 22, 30][this.combo] || 16;
+      slime.hp -= dmg;
+      slime.flash = 0.16;
+      const push = 2.4 + this.combo * 0.6;
+      const len = dist || 1;
+      slime.kx = (dx / len) * push;
+      slime.kz = (dz / len) * push;
+      this.#floater(String(dmg), slime.x, slime.mesh.position.y + 1.15, slime.z, '#fff1c2');
       hit = true;
       if (slime.hp <= 0) {
         slime.hp = 0;
         slime.dead = true;
+        slime.respawn = 16;
         slime.mesh.visible = false;
-        registerKill(this.quest);
+        if (!slime.questCounted && (this.quest.phase === 'active' || this.quest.phase === 'offer')) {
+          slime.questCounted = true;
+          registerKill(this.quest);
+        }
+        this.xp += 12;
+        this.gold += 5;
+        this.#floater('펑', slime.x, 1.2, slime.z, '#b7f0c2');
+        this.#save();
       }
     }
     this.slash.visible = true;
-    this.slash.position.set(this.position.x + fx * 0.85, 1.05, this.position.z + fz * 0.85);
+    this.slash.position.set(this.position.x + fx * 0.85, this.position.y + 1.05, this.position.z + fz * 0.85);
+    this.slash.scale.setScalar(0.85 + (this.combo || 1) * 0.2);
     this.slash.rotation.set(0.4, -this.facing, 0);
     this.slashTimer = 0.14;
     return hit;
@@ -631,40 +786,56 @@ export class RpgGame {
 
   #updateSlimes(dt) {
     for (const slime of this.slimes) {
-      if (slime.dead) continue;
+      if (slime.dead) {
+        slime.respawn -= dt;
+        if (slime.respawn <= 0) {
+          slime.dead = false;
+          slime.hp = slime.maxHp;
+          slime.x = slime.homeX;
+          slime.z = slime.homeZ;
+          slime.kx = 0;
+          slime.kz = 0;
+          slime.mesh.visible = true;
+        }
+        continue;
+      }
       const dx = this.position.x - slime.x;
       const dz = this.position.z - slime.z;
       const dist = Math.hypot(dx, dz) || 0.0001;
-      let vx = 0;
-      let vz = 0;
-      if (dist < SLIME_AGGRO) {
+      let vx = slime.kx || 0;
+      let vz = slime.kz || 0;
+      slime.kx = (slime.kx || 0) * Math.max(0, 1 - dt * 5);
+      slime.kz = (slime.kz || 0) * Math.max(0, 1 - dt * 5);
+      if (dist < SLIME_AGGRO && Math.hypot(vx, vz) < 1.2) {
         const speed = dist < 1.15 ? 0 : 2.15;
-        vx = (dx / dist) * speed;
-        vz = (dz / dist) * speed;
+        vx += (dx / dist) * speed;
+        vz += (dz / dist) * speed;
         slime.mesh.rotation.y = Math.atan2(dx, dz);
-      } else {
+      } else if (dist >= SLIME_AGGRO) {
         slime.phase += dt;
         const tx = slime.homeX + Math.cos(slime.phase * 0.65) * 1.05;
         const tz = slime.homeZ + Math.sin(slime.phase * 0.65) * 1.05;
-        vx = tx - slime.x;
-        vz = tz - slime.z;
-        const len = Math.hypot(vx, vz) || 1;
-        vx = (vx / len) * 0.7;
-        vz = (vz / len) * 0.7;
+        const len = Math.hypot(tx - slime.x, tz - slime.z) || 1;
+        vx += ((tx - slime.x) / len) * 0.7;
+        vz += ((tz - slime.z) / len) * 0.7;
       }
       const pos = { x: slime.x + vx * dt, y: 0, z: slime.z + vz * dt };
       resolveCapsuleColliders(pos, 0.4, 0.9, this.staticColliders);
       clampBounds(pos, MAP_LIMIT);
       slime.x = pos.x;
       slime.z = pos.z;
-      const hop = Math.abs(Math.sin(performance.now() / 180 + slime.phase)) * 0.12;
-      slime.mesh.position.set(slime.x, hop, slime.z);
+      const hop = Math.abs(Math.sin(performance.now() / 160 + slime.phase));
+      slime.body.scale.set(1 + hop * 0.18, 0.62 - hop * 0.12, 1 + hop * 0.18);
+      slime.mesh.position.set(slime.x, groundHeight(slime.x, slime.z) + hop * 0.16, slime.z);
       slime.bar.scale.x = Math.max(0.05, slime.hp / slime.maxHp);
+      slime.flash = Math.max(0, (slime.flash || 0) - dt);
+      slime.body.material.emissive?.setHex(slime.flash > 0 ? 0xfff6e8 : 0x14300c);
       slime.attackCd -= dt;
-      if (dist < 1.32 && slime.attackCd <= 0 && this.hurtTimer <= 0) {
+      if (dist < 1.32 && slime.attackCd <= 0 && this.hurtTimer <= 0 && Math.hypot(slime.kx, slime.kz) < 1) {
         slime.attackCd = 1.15;
         this.hp = Math.max(0, this.hp - 8);
         this.hurtTimer = 0.7;
+        this.#floater('-8', this.position.x, this.position.y + 1.6, this.position.z, '#ffb4b4');
         this.audio?.play('hurt');
         if (this.hp <= 0) this.#respawn();
       }
@@ -676,13 +847,17 @@ export class RpgGame {
       if (orb.taken) continue;
       orb.spin += dt * 2.2;
       orb.mesh.rotation.y = orb.spin;
-      orb.mesh.position.y = 0.72 + Math.sin(orb.spin * 1.4) * 0.08;
+      orb.mesh.position.y = groundHeight(orb.x, orb.z) + 0.72 + Math.sin(orb.spin * 1.4) * 0.08;
       const dist = Math.hypot(orb.x - this.position.x, orb.z - this.position.z);
       if (dist < 1.15) {
         orb.taken = true;
         orb.mesh.visible = false;
         registerItem(this.quest);
+        this.xp += 8;
+        this.gold += 3;
+        this.#floater('+3', orb.x, orb.mesh.position.y, orb.z, '#f2d56a');
         this.audio?.play('pickup');
+        this.#save();
       }
     }
   }
@@ -733,6 +908,14 @@ export class RpgGame {
       hp: this.hp,
       maxHp: this.maxHp,
       hpPct: Math.max(0, Math.round((this.hp / this.maxHp) * 100)),
+      x: this.position.x,
+      z: this.position.z,
+      level: levelFor(this.xp || 0),
+      gold: this.gold || 0,
+      potions: this.potions || 0,
+      reward: this.reward || '',
+      combo: this.combo || 1,
+      blips: this.#blips(),
       questText: questLabel(this.quest),
       prompt: this.prompt,
       dialogue: this.dialogue
@@ -867,20 +1050,10 @@ export class RpgGame {
     this._forgeFov = camera.fov;
     this._forgeNear = camera.near;
     this._forgeFar = camera.far;
-    if (scene.fog) {
-      this._fog = {
-        color: scene.fog.color.clone(),
-        near: scene.fog.near,
-        far: scene.fog.far,
-      };
-      scene.fog.color.set(0xb7c6b0);
-      scene.fog.near = 18;
-      scene.fog.far = 46;
-    }
-    if (scene.background?.isColor) {
-      this._bg = scene.background.clone();
-      scene.background.set(0x8eabcc);
-    }
+    this._fogObject = scene.fog;
+    scene.fog = new THREE.FogExp2(0xd7e6da, prefersMobile() ? 0.05 : 0.038);
+    this._bg = scene.background;
+    scene.background = new THREE.Color(0xd7e6da);
     this._key = scene.children.find((obj) => obj.isDirectionalLight && obj.shadow);
     if (this._key) {
       const shadow = this._key.shadow.camera;
@@ -909,12 +1082,8 @@ export class RpgGame {
 
   #restoreScene() {
     const scene = this.world.scene;
-    if (this._fog && scene.fog) {
-      scene.fog.color.copy(this._fog.color);
-      scene.fog.near = this._fog.near;
-      scene.fog.far = this._fog.far;
-    }
-    if (this._bg && scene.background?.isColor) scene.background.copy(this._bg);
+    if (this._fogObject) scene.fog = this._fogObject;
+    if (this._bg) scene.background = this._bg;
     if (this._key && this._keyState) {
       this._key.castShadow = this._keyState.cast;
       this._key.position.copy(this._keyState.pos);
@@ -930,6 +1099,117 @@ export class RpgGame {
     this._fog = null;
     this._bg = null;
     this._keyState = null;
+  }
+
+  #save() {
+    if (!this.quest) return;
+    writeRpgSave({
+      quest: this.quest,
+      xp: this.xp || 0,
+      gold: this.gold || 0,
+      potions: this.potions || 0,
+    });
+  }
+
+  #floater(text, x, y, z, color) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = '700 36px sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, 64, 44);
+    const tex = new THREE.CanvasTexture(canvas);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(x, y, z);
+    sprite.scale.set(0.7, 0.35, 1);
+    this.root.add(sprite);
+    this.floaters = this.floaters || [];
+    this.floaters.push({ sprite, mat, tex, life: 0.7 });
+  }
+
+  #updateFloaters(dt) {
+    if (!this.floaters) return;
+    for (let i = this.floaters.length - 1; i >= 0; i -= 1) {
+      const floater = this.floaters[i];
+      floater.life -= dt;
+      floater.sprite.position.y += dt * 0.9;
+      floater.mat.opacity = Math.max(0, floater.life / 0.7);
+      if (floater.life <= 0) {
+        this.root.remove(floater.sprite);
+        floater.tex.dispose();
+        floater.mat.dispose();
+        this.floaters.splice(i, 1);
+      }
+    }
+  }
+
+  #updatePotions(dt) {
+    for (const drop of this.potionDrops || []) {
+      if (drop.taken) continue;
+      drop.spin += dt * 2;
+      drop.mesh.rotation.y = drop.spin;
+      drop.mesh.position.y = groundHeight(drop.x, drop.z) + 0.55 + Math.sin(drop.spin) * 0.06;
+      if (Math.hypot(drop.x - this.position.x, drop.z - this.position.z) < 1.05) {
+        drop.taken = true;
+        drop.mesh.visible = false;
+        this.potions += 1;
+        this.audio?.play('pickup');
+        this.#floater('물약', drop.x, drop.mesh.position.y, drop.z, '#ff8d8d');
+        this.#save();
+      }
+    }
+  }
+
+  #updateMarkers(dt) {
+    const phase = this.quest?.phase;
+    for (const marker of this.markers || []) {
+      let show = false;
+      if (marker.id === 'elder') show = phase === 'offer' || phase === 'turnin';
+      else if (marker.slime) show = !marker.slime.dead && phase === 'active' && this.quest.kills < this.quest.needKills;
+      else if (marker.orb) show = !marker.orb.taken && phase === 'active' && this.quest.items < this.quest.needItems;
+      marker.mesh.visible = show;
+      if (!show) continue;
+      const bob = Math.sin(this._clock * 3 + marker.x) * 0.12;
+      marker.mesh.position.y = groundHeight(marker.x, marker.z) + 1.7 + bob;
+      marker.mesh.rotation.y += dt;
+    }
+  }
+
+  #blips() {
+    const list = [{ x: this.position.x, z: this.position.z, color: '#f0dfab' }];
+    for (const marker of this.markers || []) {
+      if (!marker.mesh?.visible) continue;
+      list.push({
+        x: marker.x,
+        z: marker.z,
+        color: marker.id === 'elder' ? '#f0dfab' : marker.slime ? '#e07070' : '#7dce7a',
+      });
+    }
+    return list;
+  }
+
+  async #dressNpcs(token) {
+    for (const npc of this.npcs || []) {
+      if (!npc.file) continue;
+      try {
+        const gltf = await loadGltf(this.world.loader, characterUrl(npc.file), { role: 'character' });
+        if (token !== this._token || !this.active) return;
+        const model = cloneCharacter(gltf.scene);
+        const anim = createAvatarAnim(model, gltf.animations ?? []);
+        const fit = fitRpgAvatar(model);
+        model.position.y = fit.footY;
+        npc.mesh.add(model);
+        npc.anim = anim;
+        if (npc.body) npc.body.visible = false;
+        if (npc.head) npc.head.visible = false;
+        if (npc.hat) npc.hat.visible = false;
+      } catch (err) {
+        console.warn('[rpg] NPC', npc.id, err);
+      }
+    }
   }
 
   #setForgeVisible(visible) {

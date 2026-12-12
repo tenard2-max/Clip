@@ -68,12 +68,16 @@ export function createAvatarAnim(model, clips) {
     null;
   const walk = pickClip(list, /walk/i);
   const run = pickClip(list, /run|sprint|jog/i) ?? walk;
-  const attack = pickClip(list, /attack|slash|punch|swing|melee|hit/i);
+  const attack = pickClip(list, /attack|slash|punch|swing|melee/i);
+  const hit = pickClip(list, /hit|hurt|damage|impact|stagger/i);
+  const death = pickClip(list, /death|die|dead/i);
   add('idle', idle, true);
   if (walk && walk !== idle) add('walk', walk, true);
   if (run && run !== idle && run !== walk) add('run', run, true);
   else if (run && run !== idle) add('run', run, true);
   add('attack', attack, false);
+  add('hit', hit, false);
+  add('death', death, false);
 
   const hasLocomotion = Boolean(actions.walk || actions.run);
 
@@ -93,7 +97,9 @@ export function createAvatarAnim(model, clips) {
     bob: 0,
     update(dt, state) {
       let name = 'idle';
-      if (state.attacking && actions.attack) name = 'attack';
+      if (state.dead && actions.death) name = 'death';
+      else if (state.hurt && actions.hit) name = 'hit';
+      else if (state.attacking && actions.attack) name = 'attack';
       else if (state.moving && state.running && actions.run) name = 'run';
       else if (state.moving && actions.walk) name = 'walk';
       else if (state.moving && actions.run) name = 'run';

@@ -120,8 +120,10 @@ app.innerHTML = `
         <div class="rpg-hp-wrap">
           <div class="rpg-hp-label" id="rpgHpLabel">체력 100</div>
           <div class="rpg-hp-track" aria-hidden="true"><div id="rpgHpFill"></div></div>
+          <div class="rpg-meta" id="rpgMeta">Lv.1 · 금화 0</div>
           <div class="rpg-quest" id="rpgQuest">의뢰: 장로와 이야기하기</div>
         </div>
+        <canvas class="rpg-map" id="rpgMap" width="112" height="112" aria-label="미니맵"></canvas>
         <div class="rpg-tools">
           <div class="rpg-help" id="rpgHelp">WASD 이동 · Shift 달리기 · 드래그 카메라 · J 공격 · E 대화 · Esc 종료</div>
           <button class="sound-btn" id="btnRpgSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
@@ -130,7 +132,10 @@ app.innerHTML = `
       </div>
       <p class="rpg-prompt" id="rpgPrompt" hidden></p>
       <div class="rpg-dialog" id="rpgDialog" hidden>
-        <div class="rpg-speaker" id="rpgSpeaker"></div>
+        <div class="rpg-dialog-head">
+          <div class="rpg-portrait" id="rpgPortrait">이</div>
+          <div class="rpg-speaker" id="rpgSpeaker"></div>
+        </div>
         <p id="rpgDialogText"></p>
         <div class="rpg-choices" id="rpgChoices"></div>
       </div>
@@ -141,6 +146,7 @@ app.innerHTML = `
         <div class="rpg-touch-right">
           <button class="touch-btn rpg-touch-action" id="btnRpgAttack" type="button">공격</button>
           <button class="touch-btn rpg-touch-action" id="btnRpgTalk" type="button">대화</button>
+          <button class="touch-btn rpg-touch-action" id="btnRpgPotion" type="button">물약</button>
           <button class="touch-btn touch-btn-exit" id="btnRpgExit" type="button">종료</button>
         </div>
       </div>
@@ -156,6 +162,7 @@ app.innerHTML = `
         <div class="rpg-overlay-card">
           <h3>골짜기가 잠잠해졌습니다</h3>
           <p id="rpgWinText">장로가 마을의 감사를 전했습니다.</p>
+          <p id="rpgReward"></p>
           <button class="action-btn primary" id="btnRpgWinExit" type="button">대장간으로</button>
         </div>
       </div>
@@ -210,6 +217,10 @@ const rpgHelp = document.querySelector('#rpgHelp');
 const rpgHpLabel = document.querySelector('#rpgHpLabel');
 const rpgHpFill = document.querySelector('#rpgHpFill');
 const rpgQuest = document.querySelector('#rpgQuest');
+const rpgMeta = document.querySelector('#rpgMeta');
+const rpgMap = document.querySelector('#rpgMap');
+const rpgPortrait = document.querySelector('#rpgPortrait');
+const rpgReward = document.querySelector('#rpgReward');
 const rpgPrompt = document.querySelector('#rpgPrompt');
 const rpgDialog = document.querySelector('#rpgDialog');
 const rpgSpeaker = document.querySelector('#rpgSpeaker');
@@ -257,8 +268,8 @@ function syncTouchUi() {
   }
   if (rpgHelp) {
     rpgHelp.textContent = touch
-      ? '조이스틱 이동 · 화면 드래그로 카메라'
-      : 'WASD 이동 · Shift 달리기 · 드래그 카메라 · J 공격 · E 대화 · Esc 종료';
+      ? '조이스틱 이동 · 드래그로 카메라 · 물약 버튼'
+      : 'WASD 이동 · Shift 달리기 · 드래그 카메라 · J 공격 · E 대화 · Q 물약 · Esc 종료';
   }
 }
 
@@ -345,7 +356,10 @@ const rpg = new RpgGame(world, runner.audio, {
   onHud: (info) => {
     rpgHpLabel.textContent = `체력 ${info.hp}`;
     rpgHpFill.style.width = `${info.hpPct}%`;
+    rpgMeta.textContent = `Lv.${info.level || 1} · 금화 ${info.gold || 0} · 물약 ${info.potions || 0}`;
     rpgQuest.textContent = info.questText;
+    if (info.won && rpgReward) rpgReward.textContent = info.reward || '';
+    drawRpgMap(info);
     rpgPrompt.hidden = !info.prompt;
     rpgPrompt.textContent = info.prompt || '';
     rpgPause.hidden = !info.paused || info.won;
@@ -358,7 +372,30 @@ const rpg = new RpgGame(world, runner.audio, {
 });
 window.__armory = { world, equip, runner, rpg };
 
+function drawRpgMap(info) {
+  if (!rpgMap) return;
+  const ctx = rpgMap.getContext('2d');
+  const size = rpgMap.width;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = 'rgba(16, 22, 16, 0.8)';
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(212, 180, 90, 0.55)';
+  ctx.strokeRect(1, 1, size - 2, size - 2);
+  const scale = size / 30;
+  const px = info.x || 0;
+  const pz = info.z || 0;
+  for (const blip of info.blips || []) {
+    const x = size / 2 + (blip.x - px) * scale;
+    const y = size / 2 + (blip.z - pz) * scale;
+    ctx.fillStyle = blip.color || '#fff';
+    ctx.beginPath();
+    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function renderRpgDialogue(dialogue) {
+  clearInterval(rpgDialogText._typer);
   if (!dialogue) {
     rpgDialog.hidden = true;
     rpgChoices.innerHTML = '';
@@ -366,9 +403,17 @@ function renderRpgDialogue(dialogue) {
   }
   rpgDialog.hidden = false;
   rpgSpeaker.textContent = dialogue.speaker;
-  rpgDialogText.textContent = dialogue.text;
+  rpgPortrait.textContent = (dialogue.speaker || '이').slice(0, 1);
+  const full = dialogue.text || '';
+  let index = 0;
+  rpgDialogText.textContent = '';
+  rpgDialogText._typer = setInterval(() => {
+    index += 1;
+    rpgDialogText.textContent = full.slice(0, index);
+    if (index >= full.length) clearInterval(rpgDialogText._typer);
+  }, 16);
   rpgChoices.innerHTML = dialogue.choices
-    .map((label, index) => `<button class="rpg-choice" type="button" data-rpg-choice="${index}">${label}</button>`)
+    .map((label, indexChoice) => `<button class="rpg-choice" type="button" data-rpg-choice="${indexChoice}">${label}</button>`)
     .join('');
 }
 
@@ -872,6 +917,7 @@ const bindRpgPress = (selector, action) => {
 };
 bindRpgPress('#btnRpgAttack', () => rpg.attack());
 bindRpgPress('#btnRpgTalk', () => rpg.interact());
+bindRpgPress('#btnRpgPotion', () => rpg.usePotion());
 btnRpgSound.addEventListener('click', () => {
   runner.audio.primeFromGesture();
   runner.audio.toggle();

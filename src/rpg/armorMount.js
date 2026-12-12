@@ -24,13 +24,23 @@ function disposeTree(object) {
 }
 
 /**
- * 포지에서 입은 세트를 RPG 복제 캐릭터에 붙인다.
- * 본이 있으면 월드 위치를 따라가고, 한 벌 의상은 몸 자식을 가린 뒤 모델에 붙인다.
+ * 포지 EquipController 와 같은 손 자세.
+ * prepareProp 이 날을 +Y 로 맞춰 두므로, 본 회전을 그대로 복사하면 검이 옆으로 눕는다.
+ * 포지처럼 몸 바깥으로 조금 빼고, +Y 를 거의 위쪽으로 기울인다.
  */
 export async function mountLoadout({ loader, parent, model, loadout, signal, height }) {
   const followers = [];
   const owned = [];
   const point = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  const away = new THREE.Vector3();
+  const tilt = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const out = new THREE.Vector3();
+  const xAxis = new THREE.Vector3();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const zAxis = new THREE.Vector3();
+  const basis = new THREE.Matrix4();
   let mounted = 0;
 
   const fail = () => {
@@ -88,12 +98,7 @@ export async function mountLoadout({ loader, parent, model, loadout, signal, hei
       wrapper.add(prop);
       parent.add(wrapper);
       owned.push(wrapper);
-      followers.push({
-        wrapper,
-        bone,
-        slot,
-        offsetY: slot === 'helmet' ? -height * 0.06 : 0,
-      });
+      followers.push({ wrapper, bone, slot });
       mounted += 1;
     } catch (err) {
       if (err?.name === 'AbortError') break;
@@ -108,14 +113,48 @@ export async function mountLoadout({ loader, parent, model, loadout, signal, hei
 
   return {
     mounted,
-    update() {
+    update(avatar) {
+      if (avatar) {
+        avatar.getWorldPosition(center);
+        center.y += height * 0.55;
+      }
       for (const follower of followers) {
         follower.bone.updateWorldMatrix(true, false);
         point.setFromMatrixPosition(follower.bone.matrixWorld);
-        point.y += follower.offsetY;
+        if (follower.slot === 'helmet') point.y -= height * 0.08;
+        const held = follower.slot === 'weapon' || follower.slot === 'shield' || follower.slot === 'legs';
+        if (held) {
+          away.copy(point).sub(center);
+          away.y = 0;
+          if (away.lengthSq() < 1e-6) away.set(follower.slot === 'weapon' ? 1 : -1, 0, 0);
+          else away.normalize();
+          const reach = follower.slot === 'shield' ? height * 0.1 : height * 0.04;
+          point.addScaledVector(away, reach);
+        }
         follower.wrapper.position.copy(point);
-        if (follower.slot === 'weapon' || follower.slot === 'shield' || follower.slot === 'legs') {
-          follower.bone.getWorldQuaternion(follower.wrapper.quaternion);
+        if (follower.slot === 'shield') {
+          out.copy(point).sub(center);
+          out.y = 0;
+          if (out.lengthSq() < 1e-6) out.set(-1, 0, 0);
+          out.normalize();
+          yAxis.set(0, 1, 0);
+          xAxis.crossVectors(yAxis, out).normalize();
+          zAxis.crossVectors(xAxis, yAxis).normalize();
+          basis.makeBasis(xAxis, yAxis, zAxis);
+          follower.wrapper.quaternion.setFromRotationMatrix(basis);
+        } else if (follower.slot === 'weapon') {
+          tilt.set(away.x * 0.08, 0.96, away.z * 0.14).normalize();
+          follower.wrapper.quaternion.setFromUnitVectors(up, tilt);
+        } else if (follower.slot === 'legs' && follower.bone.parent?.isBone) {
+          const parentBone = follower.bone.parent;
+          parentBone.updateWorldMatrix(true, false);
+          tilt.setFromMatrixPosition(follower.bone.matrixWorld).sub(out.setFromMatrixPosition(parentBone.matrixWorld));
+          if (tilt.lengthSq() > 1e-6) {
+            tilt.normalize();
+            follower.wrapper.quaternion.setFromUnitVectors(up, tilt);
+          } else {
+            follower.wrapper.quaternion.identity();
+          }
         } else {
           follower.wrapper.quaternion.identity();
         }
