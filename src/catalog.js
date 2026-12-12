@@ -1,0 +1,267 @@
+/** 다중 출처·다중 스타일 인물 + Grab3D 맞춤 갑옷 카탈로그 (CC0) */
+
+/**
+ * 인물 출처 사이트 (최대 20). UI 필터·표시용.
+ * id는 CHARACTERS.sourceId 와 연결된다.
+ */
+export const CHARACTER_SOURCES = [
+  { id: 'grab3d', label: 'Grab3D', url: 'https://grab3d.com/' },
+  { id: 'quaternius', label: 'Quaternius', url: 'https://quaternius.com/' },
+  { id: 'vibeassets', label: 'vibeassets', url: 'https://vibeassets.io/' },
+  { id: 'vuena', label: 'Vuena', url: 'https://github.com/Vuena/free-low-poly-characters-cc0' },
+  { id: 'kenney', label: 'Kenney', url: 'https://kenney.nl/' },
+  { id: 'kaykit', label: 'KayKit', url: 'https://kaylousberg.itch.io/' },
+  { id: 'polypizza', label: 'Poly Pizza', url: 'https://poly.pizza/' },
+  { id: 'opengameart', label: 'OpenGameArt', url: 'https://opengameart.org/' },
+  { id: 'cinevva', label: 'Cinevva', url: 'https://app.cinevva.com/' },
+  { id: 'khronos', label: 'Khronos', url: 'https://github.com/KhronosGroup/glTF-Sample-Models' },
+  { id: 'threejs', label: 'three.js', url: 'https://threejs.org/' },
+  { id: 'modelviewer', label: 'model-viewer', url: 'https://modelviewer.dev/' },
+  { id: 'babylon', label: 'Babylon.js', url: 'https://babylonjs.com/' },
+  { id: 'founden', label: 'Founden', url: 'https://github.com/founden-bot/free-rigged-game-characters' },
+  { id: 'papyszoo', label: 'Papyszoo', url: 'https://github.com/Papyszoo/CC0-Public-Domain-Models' },
+  { id: 'polygonalmind', label: 'Polygonal Mind', url: 'https://polygonalmind.com/' },
+  { id: 'quaternius_cdn', label: 'Quaternius CDN', url: 'https://quaternius.com/' },
+  { id: 'scitizia', label: 'Scitizia', url: 'https://github.com/kayquer/scitizia-pessoas-64' },
+];
+
+/**
+ * style: realistic | stylized | blocky | cinematic | sample
+ * file: public/models/characters/ 기준 상대 경로
+ */
+export const CHARACTERS = [
+  // Grab3D
+  { id: 'g3d_elf', name: '숲 엘프', file: 'elf.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_base', name: '베이스 남성', file: 'base_male.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼 · A-포즈' },
+  { id: 'g3d_wizard', name: '마법사', file: 'wizard.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_witch', name: '마녀', file: 'witch.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_dwarf', name: '드워프', file: 'dwarf.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_orc', name: '오크', file: 'orc.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_dragonkin', name: '드래곤킨', file: 'dragonkin.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_barbarian', name: '바바리안', file: 'barbarian.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_rogue', name: '후드 로그', file: 'hooded_rogue.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_leather', name: '가죽갑옷 전사', file: 'leather_warrior.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_troll', name: '트롤', file: 'troll.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_goblin', name: '고블린', file: 'goblin.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_skel', name: '스켈레톤 워리어', file: 'skeleton_warrior.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+
+  // Quaternius
+  { id: 'q_elf', name: '엘프 (LP)', file: 'quaternius/elf.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_wizard', name: '위자드 (LP)', file: 'quaternius/wizard.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_witch', name: '위치 (LP)', file: 'quaternius/witch.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_knight', name: '나이트 (LP)', file: 'quaternius/knight-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_knight_g', name: '황금 기사 (LP)', file: 'quaternius/knight-golden-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_knight_gf', name: '황금 여기사 (LP)', file: 'quaternius/knight-golden-female.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_viking_m', name: '바이킹 (LP)', file: 'quaternius/viking-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_viking_f', name: '바이킹 여성 (LP)', file: 'quaternius/viking-female.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_goblin', name: '고블린 (LP)', file: 'quaternius/goblin-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_pirate', name: '해적 (LP)', file: 'quaternius/pirate-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_ninja', name: '닌자 (LP)', file: 'quaternius/ninja-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_kimono', name: '기모노 (LP)', file: 'quaternius/kimono-female.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+
+  // vibeassets
+  { id: 'v_gothic', name: '고딕 플레이트 기사', file: 'vibe/gothic_knight.glb', style: 'cinematic', sourceId: 'vibeassets', source: 'vibeassets', note: '시네마틱' },
+  { id: 'v_manatarms', name: '맨앳암즈', file: 'vibe/manatarms.glb', style: 'cinematic', sourceId: 'vibeassets', source: 'vibeassets', note: '시네마틱' },
+  { id: 'v_captain', name: '경비대장', file: 'vibe/captain.glb', style: 'cinematic', sourceId: 'vibeassets', source: 'vibeassets', note: '시네마틱' },
+  { id: 'v_inquisitor', name: '심문관', file: 'vibe/inquisitor.glb', style: 'cinematic', sourceId: 'vibeassets', source: 'vibeassets', note: '시네마틱' },
+  { id: 'v_demon', name: '데몬 레이스', file: 'vibe/demon_wraith.glb', style: 'cinematic', sourceId: 'vibeassets', source: 'vibeassets', note: '시네마틱' },
+
+  // Vuena
+  { id: 'b_hero', name: '히어로 (블록)', file: 'vuena/hero.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_knight', name: '나이트 (블록)', file: 'vuena/knight.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_wizard', name: '위자드 (블록)', file: 'vuena/wizard.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_princess', name: '프린세스 (블록)', file: 'vuena/princess.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_pirate', name: '해적 (블록)', file: 'vuena/pirate.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_astronaut', name: '우주비행사 (블록)', file: 'vuena/astronaut.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_robot', name: '로봇 (블록)', file: 'vuena/robot.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+  { id: 'b_zombie', name: '좀비 (블록)', file: 'vuena/zombie.glb', style: 'blocky', sourceId: 'vuena', source: 'Vuena', note: '블록' },
+
+  // Kenney
+  { id: 'kn_a', name: '캐릭터 A', file: 'kenney/character-a.glb', style: 'blocky', sourceId: 'kenney', source: 'Kenney', note: '블록' },
+  { id: 'kn_male', name: '미니 남성', file: 'kenney/character-male-a.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
+  { id: 'kn_female', name: '미니 여성', file: 'kenney/character-female-a.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
+  { id: 'kn_zombie', name: '좀비', file: 'kenney/character-zombie.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
+  { id: 'kn_soldier', name: '솔저', file: 'kenney/character-soldier.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
+
+  // KayKit
+  { id: 'kk_knight', name: 'KayKit 나이트', file: 'kaykit/Knight.glb', style: 'stylized', sourceId: 'kaykit', source: 'KayKit', note: '어드벤처' },
+
+  // Poly Pizza
+  { id: 'pp_1', name: 'Poly Pizza A', file: 'polypizza/kZ3DmIoGip.glb', style: 'stylized', sourceId: 'polypizza', source: 'Poly Pizza', note: 'CC0' },
+  { id: 'pp_2', name: 'Poly Pizza B', file: 'polypizza/DgOCW9ZCRJ.glb', style: 'stylized', sourceId: 'polypizza', source: 'Poly Pizza', note: 'CC0' },
+  { id: 'pp_3', name: 'Poly Pizza C', file: 'polypizza/c3Ibh9I3udk.glb', style: 'stylized', sourceId: 'polypizza', source: 'Poly Pizza', note: 'CC0' },
+
+  // OpenGameArt (Kenney blocky)
+  { id: 'oga_a', name: 'OGA 캐릭터 A', file: 'opengameart/character-a.glb', style: 'blocky', sourceId: 'opengameart', source: 'OpenGameArt', note: 'Kenney' },
+  { id: 'oga_b', name: 'OGA 캐릭터 B', file: 'opengameart/character-b.glb', style: 'blocky', sourceId: 'opengameart', source: 'OpenGameArt', note: 'Kenney' },
+  { id: 'oga_c', name: 'OGA 캐릭터 C', file: 'opengameart/character-c.glb', style: 'blocky', sourceId: 'opengameart', source: 'OpenGameArt', note: 'Kenney' },
+
+  // Cinevva
+  { id: 'cv_female', name: 'Cinevva 여성 A', file: 'cinevva/character-female-a-complete.glb', style: 'stylized', sourceId: 'cinevva', source: 'Cinevva', note: 'CC0' },
+  { id: 'cv_casual', name: '캐주얼 여성', file: 'cinevva/Casual_Female.glb', style: 'stylized', sourceId: 'cinevva', source: 'Cinevva', note: '애니' },
+
+  // Khronos
+  { id: 'k_cesium', name: 'Cesium Man', file: 'khronos/CesiumMan.glb', style: 'sample', sourceId: 'khronos', source: 'Khronos', note: '샘플' },
+  { id: 'k_fox', name: 'Fox', file: 'khronos/Fox.glb', style: 'sample', sourceId: 'khronos', source: 'Khronos', note: '샘플' },
+  { id: 'k_brainstem', name: 'BrainStem', file: 'khronos/BrainStem.glb', style: 'sample', sourceId: 'khronos', source: 'Khronos', note: '샘플' },
+  { id: 'k_rigged', name: 'Rigged Simple', file: 'khronos/RiggedSimple.glb', style: 'sample', sourceId: 'khronos', source: 'Khronos', note: '샘플' },
+
+  // three.js
+  { id: 't_robot', name: 'Robot Expressive', file: 'threejs/RobotExpressive.glb', style: 'sample', sourceId: 'threejs', source: 'three.js', note: '샘플' },
+  { id: 't_soldier', name: 'Soldier', file: 'threejs/Soldier.glb', style: 'sample', sourceId: 'threejs', source: 'three.js', note: '샘플' },
+  { id: 't_xbot', name: 'Xbot', file: 'threejs/Xbot.glb', style: 'sample', sourceId: 'threejs', source: 'three.js', note: '샘플' },
+
+  // model-viewer
+  { id: 'mv_astro', name: 'Astronaut', file: 'modelviewer/Astronaut.glb', style: 'sample', sourceId: 'modelviewer', source: 'model-viewer', note: '샘플' },
+  { id: 'mv_neil', name: 'Neil Armstrong', file: 'modelviewer/NeilArmstrong.glb', style: 'sample', sourceId: 'modelviewer', source: 'model-viewer', note: '샘플' },
+
+  // Babylon
+  { id: 'bb_hv', name: 'HV Girl', file: 'babylon/HVGirl.glb', style: 'sample', sourceId: 'babylon', source: 'Babylon.js', note: '샘플' },
+
+  // Founden
+  { id: 'fd_orc', name: '오크 쿡', file: 'founden/orc-cook.glb', style: 'stylized', sourceId: 'founden', source: 'Founden', note: '리그' },
+
+  // Papyszoo
+  { id: 'pz_human', name: 'Animated Human', file: 'papyszoo/animated_human.glb', style: 'stylized', sourceId: 'papyszoo', source: 'Papyszoo', note: 'CC0' },
+  { id: 'pz_male', name: 'Male F', file: 'papyszoo/character_male_f.glb', style: 'stylized', sourceId: 'papyszoo', source: 'Papyszoo', note: 'CC0' },
+  { id: 'pz_female', name: 'Female A', file: 'papyszoo/character_female_a.glb', style: 'stylized', sourceId: 'papyszoo', source: 'Papyszoo', note: 'CC0' },
+
+  // Polygonal Mind
+  { id: 'pm_zombie', name: '아바타 좀비', file: 'polygonalmind/44_Zombie.glb', style: 'cinematic', sourceId: 'polygonalmind', source: 'Polygonal Mind', note: '아바타' },
+
+  // Quaternius CDN (via Cinevva host)
+  { id: 'qc_zombie', name: '큐브 좀비', file: 'quaternius_cdn/cube_zombie.glb', style: 'blocky', sourceId: 'quaternius_cdn', source: 'Quaternius CDN', note: '큐브월드' },
+  { id: 'qc_cyber', name: '사이버펑크', file: 'quaternius_cdn/cyberpunk_character.glb', style: 'stylized', sourceId: 'quaternius_cdn', source: 'Quaternius CDN', note: '사이버' },
+  { id: 'qc_soldier', name: '툰 솔저', file: 'quaternius_cdn/Character_Soldier.glb', style: 'stylized', sourceId: 'quaternius_cdn', source: 'Quaternius CDN', note: '툰' },
+  { id: 'qc_shaun', name: '션', file: 'quaternius_cdn/Characters_Shaun.glb', style: 'stylized', sourceId: 'quaternius_cdn', source: 'Quaternius CDN', note: '좀비키트' },
+
+  // Scitizia
+  { id: 'sc_bento', name: 'Bento', file: 'scitizia/bento.glb', style: 'stylized', sourceId: 'scitizia', source: 'Scitizia', note: '로우폴리' },
+  { id: 'sc_fiona', name: 'Fiona', file: 'scitizia/fiona.glb', style: 'stylized', sourceId: 'scitizia', source: 'Scitizia', note: '로우폴리' },
+  { id: 'sc_caetano', name: 'Caetano', file: 'scitizia/caetano.glb', style: 'stylized', sourceId: 'scitizia', source: 'Scitizia', note: '로우폴리' },
+];
+
+export const STYLE_FILTERS = [
+  { id: 'all', label: '전체' },
+  { id: 'realistic', label: '리얼' },
+  { id: 'stylized', label: '로우폴리' },
+  { id: 'cinematic', label: '시네마틱' },
+  { id: 'blocky', label: '블록' },
+  { id: 'sample', label: '샘플' },
+];
+
+/** 슬롯별 장착 본 후보와 목표 크기(캐릭터 키 비율) — 리얼 8등신 기준 */
+export const SLOT_CONFIG = {
+  helmet: {
+    label: '투구',
+    bones: ['Head', 'mixamorigHead', 'mixamorig:Head', 'head', 'HeadTop_End', 'Bip01 Head', 'Bip01_Head'],
+    sizeRatio: 0.22,
+    offset: [0, 0.06, 0],
+  },
+  chest: {
+    label: '흉갑',
+    bones: ['Spine2', 'Spine1', 'Spine', 'mixamorigSpine2', 'mixamorig:Spine2', 'Chest', 'Bip01 Spine2'],
+    sizeRatio: 0.45,
+    offset: [0, 0, 0],
+  },
+  legs: {
+    label: '장갑',
+    bones: ['LeftHand', 'mixamorigLeftHand', 'mixamorig:LeftHand', 'Hand_L', 'Bip01 L Hand'],
+    sizeRatio: 0.12,
+    offset: [0, 0, 0],
+  },
+  shield: {
+    label: '방패',
+    bones: ['LeftHand', 'mixamorigLeftHand', 'mixamorig:LeftHand', 'Hand_L', 'Bip01 L Hand'],
+    sizeRatio: 0.35,
+    offset: [0.05, 0, 0.05],
+  },
+  weapon: {
+    label: '무기',
+    bones: ['RightHand', 'mixamorigRightHand', 'mixamorig:RightHand', 'Hand_R', 'Bip01 R Hand'],
+    sizeRatio: 0.55,
+    offset: [0, 0, 0],
+  },
+};
+
+export const ARMOR = [
+  { id: 'knight_helm', name: '기사 투구', slot: 'helmet', file: 'helmet/knight_helm.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'great_helm', name: '그레이트 헬름', slot: 'helmet', file: 'helmet/great_helm.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'viking_helm', name: '바이킹 투구', slot: 'helmet', file: 'helmet/viking_helm.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'breastplate', name: '강철 흉갑', slot: 'chest', file: 'chest/breastplate.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'chainmail', name: '체인메일', slot: 'chest', file: 'chest/chainmail.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'pauldron', name: '폴드론', slot: 'chest', file: 'chest/pauldron.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'armored_knight_set', name: '기사 풀플레이트', slot: 'chest', file: 'chest/armored_knight_set.glb', mode: 'outfit', source: 'Grab3D CC0' },
+  { id: 'female_knight_set', name: '여성 기사 풀플레이트', slot: 'chest', file: 'chest/female_knight_set.glb', mode: 'outfit', source: 'Grab3D CC0' },
+  { id: 'gauntlet', name: '건틀릿', slot: 'legs', file: 'legs/gauntlet.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'kite_shield', name: '카이트 실드', slot: 'shield', file: 'shield/kite_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'round_shield', name: '라운드 실드', slot: 'shield', file: 'shield/round_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'heater_shield', name: '히터 실드', slot: 'shield', file: 'shield/heater_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'buckler', name: '버클러', slot: 'shield', file: 'shield/buckler.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'longsword', name: '롱소드', slot: 'weapon', file: 'weapon/longsword.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'broadsword', name: '브로드소드', slot: 'weapon', file: 'weapon/broadsword.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'claymore', name: '클레이모어', slot: 'weapon', file: 'weapon/claymore.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'rapier', name: '레이피어', slot: 'weapon', file: 'weapon/rapier.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'scimitar', name: '시미터', slot: 'weapon', file: 'weapon/scimitar.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'katana', name: '카타나', slot: 'weapon', file: 'weapon/katana.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'axe', name: '전투 도끼', slot: 'weapon', file: 'weapon/axe.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'battleaxe', name: '배틀액스', slot: 'weapon', file: 'weapon/battleaxe.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'mace', name: '메이스', slot: 'weapon', file: 'weapon/mace.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'warhammer', name: '워해머', slot: 'weapon', file: 'weapon/warhammer.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'spear', name: '창', slot: 'weapon', file: 'weapon/spear.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'halberd', name: '할버드', slot: 'weapon', file: 'weapon/halberd.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'pike', name: '파이크', slot: 'weapon', file: 'weapon/pike.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'dagger', name: '단검', slot: 'weapon', file: 'weapon/dagger.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'knife', name: '나이프', slot: 'weapon', file: 'weapon/knife.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'staff', name: '스태프', slot: 'weapon', file: 'weapon/staff.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'wizard_staff', name: '마법사 지팡이', slot: 'weapon', file: 'weapon/wizard_staff.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'bow', name: '활', slot: 'weapon', file: 'weapon/bow.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'longbow', name: '롱보우', slot: 'weapon', file: 'weapon/longbow.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'crossbow', name: '석궁', slot: 'weapon', file: 'weapon/crossbow.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'quiver', name: '화살통', slot: 'weapon', file: 'weapon/quiver.glb', mode: 'attach', source: 'Grab3D CC0' },
+];
+
+export const ARMOR_TARGET_COUNT = 50;
+
+export function armorBySlot(slot) {
+  return ARMOR.filter((item) => item.slot === slot);
+}
+
+export function getArmor(id) {
+  return ARMOR.find((item) => item.id === id) ?? null;
+}
+
+export function charactersByStyle(style) {
+  if (!style || style === 'all') return CHARACTERS;
+  return CHARACTERS.filter((c) => c.style === style);
+}
+
+export function filterCharacters({ style = 'all', sourceId = 'all', hiddenIds = [] } = {}) {
+  const hidden = new Set(hiddenIds);
+  return CHARACTERS.filter((c) => {
+    if (hidden.has(c.id)) return false;
+    if (style !== 'all' && c.style !== style) return false;
+    if (sourceId !== 'all' && c.sourceId !== sourceId) return false;
+    return true;
+  });
+}
+
+export function getCharacter(id) {
+  return CHARACTERS.find((c) => c.id === id) ?? null;
+}
+
+export function characterUrl(file) {
+  return `/models/characters/${file}`;
+}
+
+export function armorUrl(file) {
+  return `/models/armor/${file}`;
+}
+
+export function sourcesWithCharacters() {
+  const counts = new Map();
+  for (const c of CHARACTERS) {
+    counts.set(c.sourceId, (counts.get(c.sourceId) ?? 0) + 1);
+  }
+  return CHARACTER_SOURCES.map((s) => ({ ...s, count: counts.get(s.id) ?? 0 })).filter((s) => s.count > 0);
+}
