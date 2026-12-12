@@ -23,6 +23,8 @@ export const CHARACTER_SOURCES = [
   { id: 'polygonalmind', label: 'Polygonal Mind', url: 'https://polygonalmind.com/' },
   { id: 'quaternius_cdn', label: 'Quaternius CDN', url: 'https://quaternius.com/' },
   { id: 'scitizia', label: 'Scitizia', url: 'https://github.com/kayquer/scitizia-pessoas-64' },
+  { id: 'nasa', label: 'NASA', url: 'https://nasa.gov/' },
+  { id: 'jsdelivr_kaykit', label: 'jsDelivr KayKit', url: 'https://www.jsdelivr.com/' },
 ];
 
 /**
@@ -44,6 +46,8 @@ export const CHARACTERS = [
   { id: 'g3d_troll', name: '트롤', file: 'troll.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
   { id: 'g3d_goblin', name: '고블린', file: 'goblin.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
   { id: 'g3d_skel', name: '스켈레톤 워리어', file: 'skeleton_warrior.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_plague', name: '페스트 닥터', file: 'grab3d/plague-doctor.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
+  { id: 'g3d_vamp', name: '뱀파이어', file: 'grab3d/vampire.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '리얼' },
 
   // Quaternius
   { id: 'q_elf', name: '엘프 (LP)', file: 'quaternius/elf.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
@@ -82,9 +86,12 @@ export const CHARACTERS = [
   { id: 'kn_female', name: '미니 여성', file: 'kenney/character-female-a.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
   { id: 'kn_zombie', name: '좀비', file: 'kenney/character-zombie.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
   { id: 'kn_soldier', name: '솔저', file: 'kenney/character-soldier.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
+  { id: 'kn_human', name: '휴먼', file: 'kenney/character-human.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
+  { id: 'kn_gamer', name: '게이머', file: 'kenney/character-gamer.glb', style: 'stylized', sourceId: 'kenney', source: 'Kenney', note: '미니' },
 
   // KayKit
   { id: 'kk_knight', name: 'KayKit 나이트', file: 'kaykit/Knight.glb', style: 'stylized', sourceId: 'kaykit', source: 'KayKit', note: '어드벤처' },
+  { id: 'kk_rogue', name: 'KayKit 후드 로그', file: 'kaykit/Rogue_Hooded.glb', style: 'stylized', sourceId: 'kaykit', source: 'KayKit', note: '어드벤처' },
 
   // Poly Pizza
   { id: 'pp_1', name: 'Poly Pizza A', file: 'polypizza/kZ3DmIoGip.glb', style: 'stylized', sourceId: 'polypizza', source: 'Poly Pizza', note: 'CC0' },
@@ -139,6 +146,13 @@ export const CHARACTERS = [
   { id: 'sc_bento', name: 'Bento', file: 'scitizia/bento.glb', style: 'stylized', sourceId: 'scitizia', source: 'Scitizia', note: '로우폴리' },
   { id: 'sc_fiona', name: 'Fiona', file: 'scitizia/fiona.glb', style: 'stylized', sourceId: 'scitizia', source: 'Scitizia', note: '로우폴리' },
   { id: 'sc_caetano', name: 'Caetano', file: 'scitizia/caetano.glb', style: 'stylized', sourceId: 'scitizia', source: 'Scitizia', note: '로우폴리' },
+
+  // NASA
+  { id: 'nasa_astro', name: 'NASA 우주비행사', file: 'nasa/Astronaut.glb', style: 'sample', sourceId: 'nasa', source: 'NASA', note: '샘플' },
+
+  // jsDelivr KayKit
+  { id: 'jdk_barb', name: 'Barbarian (CDN)', file: 'jsdelivr_kaykit/Barbarian.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
+  { id: 'jdk_rogue', name: 'Rogue (CDN)', file: 'jsdelivr_kaykit/Rogue.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
 ];
 
 export const STYLE_FILTERS = [
