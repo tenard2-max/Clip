@@ -13,6 +13,13 @@
 | Talking Avatar | https://github.com/interviewflowai/talking-avatar | MIT 웹 아바타 |
 | Hugging Face | https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb | Rocketbox GLB 팩 |
 
+### 판타지·정교 신규
+| 출처 | URL | 비고 |
+|------|-----|------|
+| Meshy | https://www.meshy.ai/ | 데몬·소서러 리그 |
+| Placebound | https://github.com/dariuszparys/placebound-figures | 보드게임풍 판타지 피겨 |
+| Stuffin3D | https://stuffin3d.com/ | PBR 판타지 RPG 캐릭터 |
+
 ### 기존 출처
 
 | 출처 | URL |

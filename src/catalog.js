@@ -31,6 +31,10 @@ export const CHARACTER_SOURCES = [
   { id: 'almighty', label: 'Almighty', url: 'https://almighty.you/game-characters' },
   { id: 'talkingavatar', label: 'Talking Avatar', url: 'https://github.com/interviewflowai/talking-avatar' },
   { id: 'huggingface', label: 'Hugging Face', url: 'https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb' },
+  // —— 판타지·정교 신규 3사이트
+  { id: 'meshy', label: 'Meshy', url: 'https://www.meshy.ai/' },
+  { id: 'placebound', label: 'Placebound', url: 'https://github.com/dariuszparys/placebound-figures' },
+  { id: 'stuffin3d', label: 'Stuffin3D', url: 'https://stuffin3d.com/' },
 ];
 
 /**
@@ -180,6 +184,43 @@ export const CHARACTERS = [
   { id: 'mint_cute_anime_girl', name: '큐트 애니 걸', file: 'mint/cute-anime-girl-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
   { id: 'mint_lp_princess', name: '로우폴리 공주', file: 'mint/low-poly-princess.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
   { id: 'mint_magical_girl', name: '치비 마법소녀', file: 'mint/chibi-anime-magical-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_elf_mage', name: '엘프 메이지', file: 'mint/elf-mage-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '판타지 정교' },
+  { id: 'mint_sorceress', name: '여성 소서리스', file: 'mint/female-sorceress.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '판타지 정교' },
+  { id: 'mint_elf_warrior', name: '엘프 워리어', file: 'mint/female-elf-warrior.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '판타지 정교' },
+  { id: 'mint_fantasy_knight', name: '판타지 기사', file: 'mint/armored-fantasy-knight.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '판타지 정교' },
+
+  // —— Meshy (정교 판타지 데몬)
+  { id: 'meshy_sorcerer', name: '데몬 소서러', file: 'meshy/demon_sorcerer.glb', style: 'cinematic', sourceId: 'meshy', source: 'Meshy', note: '판타지 · 리그' },
+  { id: 'meshy_brute', name: '데몬 브루트', file: 'meshy/demon_brute.glb', style: 'cinematic', sourceId: 'meshy', source: 'Meshy', note: '판타지 · 리그' },
+  { id: 'meshy_imp', name: '임프 데몬', file: 'meshy/imp_demon.glb', style: 'cinematic', sourceId: 'meshy', source: 'Meshy', note: '판타지 · 리그' },
+  { id: 'meshy_wraith', name: '데몬 레이스', file: 'meshy/demon_wraith.glb', style: 'cinematic', sourceId: 'meshy', source: 'Meshy', note: '판타지 · 리그' },
+
+  // —— Placebound (보드게임풍 판타지 피겨)
+  { id: 'pb_knight', name: '플레이스바운드 기사', file: 'placebound/knight.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_valkyrie', name: '발키리', file: 'placebound/valkyrie.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_wizard', name: '위자드', file: 'placebound/wizard.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_sorceress', name: '소서리스', file: 'placebound/sorceress.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_dragon', name: '드래곤', file: 'placebound/dragon.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_djinni', name: '지니', file: 'placebound/djinni.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_phoenix', name: '피닉스', file: 'placebound/phoenix.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+  { id: 'pb_golem', name: '골렘', file: 'placebound/golem.glb', style: 'stylized', sourceId: 'placebound', source: 'Placebound', note: '판타지 피겨' },
+
+  // —— Stuffin3D (정교 PBR 판타지 RPG)
+  { id: 's3d_archmage', name: '아케인 아크메이지', file: 'stuffin3d/arcane-archmage.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_paladin', name: '던 팔라딘', file: 'stuffin3d/dawn-paladin.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_rogue', name: '섀도우 로그', file: 'stuffin3d/shadow-rogue.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_dragon', name: '틸 드래곤 워리어', file: 'stuffin3d/teal-dragon-warrior.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_warrior', name: '휴먼 워리어', file: 'stuffin3d/human-warrior-tpose.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_cleric', name: '디바인 클레릭', file: 'stuffin3d/divine-cleric.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_archer', name: '하프엘프 아처', file: 'stuffin3d/half-elf-archer.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_barb', name: '바바리안 워리어', file: 'stuffin3d/barbarian-warrior.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+  { id: 's3d_radiant', name: '라디언트 팔라딘', file: 'stuffin3d/radiant-paladin.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '판타지 정교' },
+
+  // —— Grab3D HD 추가 판타지
+  { id: 'g3d_fknight', name: '여성 기사 HD', file: 'grab3d_hd/female_knight.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '4K 판타지' },
+  { id: 'g3d_samurai', name: '사무라이 HD', file: 'grab3d_hd/samurai.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '4K 판타지' },
+  { id: 'g3d_kunoichi', name: '쿠노이치 HD', file: 'grab3d_hd/kunoichi.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '4K 판타지' },
+  { id: 'g3d_xmas_elf', name: '크리스마스 엘프 HD', file: 'grab3d_hd/christmas_elf_girl.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '4K 판타지' },
 
   // —— Microsoft Rocketbox (MIT · 리서치급 휴머노이드)
   { id: 'rb_f_adult', name: '성인 여성', file: 'rocketbox/female-adult-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 리그' },
