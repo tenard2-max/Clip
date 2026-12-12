@@ -361,12 +361,18 @@ export function getCharacter(id) {
   return CHARACTERS.find((c) => c.id === id) ?? null;
 }
 
+/** Vite base가 `./` 여도, 하위 경로에 올려도 public 파일이 맞게 열린다. */
+export function publicAsset(path) {
+  const base = import.meta.env.BASE_URL ?? './';
+  return `${base}${String(path).replace(/^\//, '')}`;
+}
+
 export function characterUrl(file) {
-  return `/models/characters/${file}`;
+  return publicAsset(`models/characters/${file}`);
 }
 
 export function armorUrl(file) {
-  return `/models/armor/${file}`;
+  return publicAsset(`models/armor/${file}`);
 }
 
 export function sourcesWithCharacters() {

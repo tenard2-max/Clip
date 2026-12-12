@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { characterUrl } from './catalog.js';
+import { boneBounds } from './fit.js';
 import { loadGltf } from './scene.js';
 
 const LANE_X = [-2.2, 0, 2.2];
@@ -44,8 +45,37 @@ export class RunnerGame {
     this._keys = new Set();
     this._boundKeyDown = (e) => this.#onKeyDown(e);
     this._boundKeyUp = (e) => this.#onKeyUp(e);
+    this._onPointerDown = (e) => this.#onPointerDown(e);
+    this._onPointerUp = (e) => this.#onPointerUp(e);
+    this._onPointerCancel = () => {
+      this._gesture = null;
+    };
+    this._onTouchBlock = (e) => {
+      if (this.active) e.preventDefault();
+    };
+    this._gesture = null;
+    this._inputEl = null;
     this._charY = 0;
     this._tmp = new THREE.Vector3();
+  }
+
+  /** 레인 한 칸. direction < 0 이면 왼쪽. */
+  shiftLane(direction) {
+    if (!this.active || this.gameOver) return;
+    const step = direction < 0 ? -1 : 1;
+    this.targetLane = Math.max(0, Math.min(2, this.targetLane + step));
+  }
+
+  jump() {
+    if (!this.active || this.gameOver || !this.onGround) return;
+    this.onGround = false;
+    this.velY = JUMP_V;
+  }
+
+  /** Esc 대신 쓰는 종료. */
+  exit() {
+    if (!this.active) return;
+    this.stop(true);
   }
 
   async start(character) {
@@ -69,16 +99,12 @@ export class RunnerGame {
 
     this.#buildTrack();
     await this.#loadRunner(character);
-
-    window.addEventListener('keydown', this._boundKeyDown);
-    window.addEventListener('keyup', this._boundKeyUp);
-
+    this.#bindPlayInput();
     this.#hud();
   }
 
   stop(notify = true) {
-    window.removeEventListener('keydown', this._boundKeyDown);
-    window.removeEventListener('keyup', this._boundKeyUp);
+    this.#unbindPlayInput();
     this._keys.clear();
     this.active = false;
     this.mixer = null;
@@ -200,7 +226,8 @@ export class RunnerGame {
     this.root.add(hemi);
     const key = new THREE.DirectionalLight(0xfff0dd, 0.9);
     key.position.set(4, 10, 2);
-    key.castShadow = true;
+    const coarse = window.matchMedia?.('(pointer: coarse)')?.matches;
+    key.castShadow = !coarse;
     this.root.add(key);
   }
 
@@ -217,17 +244,23 @@ export class RunnerGame {
       }
     });
 
-    // 키 정규화
+    // 키 정규화. 스키닝 전 박스가 비정상으로 큰 리그(Quaternius 등)는 본 범위를 쓴다.
     model.updateWorldMatrix(true, true);
-    const box = new THREE.Box3().setFromObject(model);
-    const size = box.getSize(new THREE.Vector3());
-    const height = Math.max(size.y, 0.01);
+    const bones = boneBounds(model);
+    const meshBox = new THREE.Box3().setFromObject(model);
+    const boneH = bones ? bones.getSize(new THREE.Vector3()).y : 0;
+    const meshH = meshBox.getSize(new THREE.Vector3()).y;
+    const mismatch = boneH > 0.05 && (meshH < boneH * 0.35 || meshH > boneH * 4);
+    const box = mismatch ? bones : meshBox;
+    const height = Math.max(box.getSize(new THREE.Vector3()).y, 0.01);
     const factor = 1.7 / height;
-    if (Number.isFinite(factor) && factor > 0.001 && factor < 100) {
+    if (Number.isFinite(factor) && factor > 0.001 && factor < 400) {
       model.scale.multiplyScalar(factor);
       model.updateWorldMatrix(true, true);
     }
-    const fitted = new THREE.Box3().setFromObject(model);
+    const fittedBones = boneBounds(model);
+    const fittedMesh = new THREE.Box3().setFromObject(model);
+    const fitted = mismatch && fittedBones ? fittedBones : fittedMesh;
     model.position.y -= fitted.min.y;
     this._charY = model.position.y;
 
@@ -305,10 +338,11 @@ export class RunnerGame {
   #updateCamera() {
     if (!this.character) return;
     const cam = this.world.camera;
+    const portrait = cam.aspect < 1;
     const target = this._tmp.set(
       this.character.position.x * 0.35,
-      this.character.position.y + 1.6,
-      this.character.position.z + 6.5,
+      this.character.position.y + (portrait ? 2.15 : 1.6),
+      this.character.position.z + (portrait ? 8.4 : 6.5),
     );
     cam.position.lerp(target, 0.12);
     cam.lookAt(
@@ -316,6 +350,63 @@ export class RunnerGame {
       this.character.position.y + 1.0,
       this.character.position.z - 4,
     );
+  }
+
+  #bindPlayInput() {
+    const el = this.world.renderer.domElement;
+    this._inputEl = el;
+    window.addEventListener('keydown', this._boundKeyDown);
+    window.addEventListener('keyup', this._boundKeyUp);
+    el.addEventListener('pointerdown', this._onPointerDown);
+    el.addEventListener('pointerup', this._onPointerUp);
+    el.addEventListener('pointercancel', this._onPointerCancel);
+    el.addEventListener('touchstart', this._onTouchBlock, { passive: false });
+    el.addEventListener('touchmove', this._onTouchBlock, { passive: false });
+  }
+
+  #unbindPlayInput() {
+    window.removeEventListener('keydown', this._boundKeyDown);
+    window.removeEventListener('keyup', this._boundKeyUp);
+    const el = this._inputEl;
+    if (!el) return;
+    el.removeEventListener('pointerdown', this._onPointerDown);
+    el.removeEventListener('pointerup', this._onPointerUp);
+    el.removeEventListener('pointercancel', this._onPointerCancel);
+    el.removeEventListener('touchstart', this._onTouchBlock);
+    el.removeEventListener('touchmove', this._onTouchBlock);
+    this._gesture = null;
+  }
+
+  #onPointerDown(e) {
+    if (!this.active || this.gameOver) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (this._gesture) return;
+    this._gesture = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    this._inputEl?.setPointerCapture?.(e.pointerId);
+  }
+
+  #onPointerUp(e) {
+    if (!this._gesture || e.pointerId !== this._gesture.id) return;
+    const dx = e.clientX - this._gesture.x;
+    const dy = e.clientY - this._gesture.y;
+    this._gesture = null;
+    this.#applySwipe(dx, dy);
+  }
+
+  #applySwipe(dx, dy) {
+    const absX = Math.abs(dx);
+    const absY = Math.abs(dy);
+    if (absX < 28 && absY < 28) {
+      this.jump();
+      return;
+    }
+    if (absY > absX && dy < -36) {
+      this.jump();
+      return;
+    }
+    if (absX > absY && absX > 36) {
+      this.shiftLane(dx > 0 ? 1 : -1);
+    }
   }
 
   #onKeyDown(e) {
@@ -339,14 +430,11 @@ export class RunnerGame {
     this._keys.add(e.code);
 
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
-      this.targetLane = Math.max(0, this.targetLane - 1);
+      this.shiftLane(-1);
     } else if (e.code === 'ArrowRight' || e.code === 'KeyD') {
-      this.targetLane = Math.min(2, this.targetLane + 1);
+      this.shiftLane(1);
     } else if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-      if (this.onGround) {
-        this.onGround = false;
-        this.velY = JUMP_V;
-      }
+      this.jump();
     }
   }
 

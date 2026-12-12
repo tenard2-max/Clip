@@ -71,6 +71,12 @@ app.innerHTML = `
         <div class="runner-stat" id="runnerDist">거리 0m</div>
         <div class="runner-stat" id="runnerSpeed">속도 0</div>
       </div>
+      <div class="touch-controls" id="touchControls">
+        <button class="touch-btn" id="btnLaneLeft" type="button" aria-label="왼쪽 레인">◀</button>
+        <button class="touch-btn touch-btn-jump" id="btnJump" type="button">점프</button>
+        <button class="touch-btn" id="btnLaneRight" type="button" aria-label="오른쪽 레인">▶</button>
+        <button class="touch-btn touch-btn-exit" id="btnRunnerPause" type="button">종료</button>
+      </div>
       <div class="runner-overlay" id="runnerOverlay" hidden>
         <div class="runner-overlay-card">
           <h3>게임 오버</h3>
@@ -113,6 +119,24 @@ const runnerDist = document.querySelector('#runnerDist');
 const runnerSpeed = document.querySelector('#runnerSpeed');
 const runnerOverlay = document.querySelector('#runnerOverlay');
 const runnerOverText = document.querySelector('#runnerOverText');
+const runnerHelp = document.querySelector('.runner-help');
+
+function isTouchUi() {
+  return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+}
+
+function syncTouchUi() {
+  const touch = isTouchUi();
+  document.body.classList.toggle('is-touch', touch);
+  if (runnerHelp) {
+    runnerHelp.textContent = touch
+      ? '스와이프 레인 · 탭/위로 점프'
+      : '←→ 레인 · Space 점프 · Esc 종료';
+  }
+}
+
+syncTouchUi();
+window.matchMedia('(pointer: coarse)').addEventListener('change', syncTouchUi);
 
 let activeSlot = 'helmet';
 let activeStyle = 'all';
@@ -417,8 +441,11 @@ async function enterRunner(characterId) {
     runnerOverlay.hidden = true;
     document.body.classList.add('runner-mode');
     runnerMode = true;
+    syncTouchUi();
+    world.resize();
     await runner.start(character);
-    setStatus('달리기 중 · Esc 종료');
+    world.resize();
+    setStatus(isTouchUi() ? '달리기 중 · 종료 버튼으로 나감' : '달리기 중 · Esc 종료');
   } catch (err) {
     console.error(err);
     setStatus(err?.message ?? '달리기 시작 실패', true);
@@ -437,6 +464,7 @@ function leaveRunner() {
   forgeHud.hidden = false;
   if (equip.root) equip.root.visible = true;
   world.controls.enabled = true;
+  world.resize();
   setStatus('대장간 모드');
 }
 
@@ -450,6 +478,10 @@ document.querySelector('#btnRunner').addEventListener('click', () => openRunnerP
 document.querySelector('#btnRunnerCancel').addEventListener('click', () => closeRunnerPicker());
 document.querySelector('#btnRunnerExit').addEventListener('click', () => leaveRunner());
 document.querySelector('#btnRunnerRetry').addEventListener('click', () => restartRunner());
+document.querySelector('#btnLaneLeft').addEventListener('click', () => runner.shiftLane(-1));
+document.querySelector('#btnLaneRight').addEventListener('click', () => runner.shiftLane(1));
+document.querySelector('#btnJump').addEventListener('click', () => runner.jump());
+document.querySelector('#btnRunnerPause').addEventListener('click', () => leaveRunner());
 
 runnerPickList.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-run-id]');

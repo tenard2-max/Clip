@@ -9,22 +9,31 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { publicAsset } from './catalog.js';
 import { enhanceMaterials } from './materials.js';
 
-const HDRI_URL = '/env/studio_small_08_1k.hdr';
+const HDRI_URL = publicAsset('env/studio_small_08_1k.hdr');
+
+/** 폰에서는 그림자 해상도와 후처리를 낮춘다. Meshopt 디코더는 모듈 안에 wasm이 들어 있어 base 경로와 무관하다. */
+function prefersMobileGpu() {
+  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches;
+  const narrow = Math.min(window.innerWidth, window.innerHeight) <= 520;
+  return Boolean(coarse || narrow);
+}
 
 /**
  * Three.js 씬·카메라·조명·후처리·로더를 초기화한다.
  * 금속 갑옷용 스튜디오 IBL + 미세 블룸으로 반사 하이라이트를 살린다.
  */
 export function createScene(canvas) {
+  const mobile = prefersMobileGpu();
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !mobile,
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -66,7 +75,7 @@ export function createScene(canvas) {
   const key = new THREE.DirectionalLight(0xffe2c4, 0.775);
   key.position.set(3.8, 6.2, 2.8);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(mobile ? 512 : 2048, mobile ? 512 : 2048);
   key.shadow.bias = -0.00025;
   key.shadow.normalBias = 0.03;
   key.shadow.camera.near = 0.5;
@@ -114,21 +123,22 @@ export function createScene(canvas) {
   ring.position.y = 0.01;
   scene.add(ring);
 
-  // 후처리: 금속 스펙큘러에 미세 블룸 + SMAA
+  // 데스크톱은 미세 블룸 + SMAA. 폰은 후처리를 끄고 바로 그린다.
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  const bloom = new UnrealBloomPass(
-    new THREE.Vector2(canvas.clientWidth, canvas.clientHeight),
-    0.12,
-    0.5,
-    0.9,
-  );
-  composer.addPass(bloom);
-
-  const smaa = new SMAAPass();
-  composer.addPass(smaa);
+  let bloom = null;
+  if (!mobile) {
+    bloom = new UnrealBloomPass(
+      new THREE.Vector2(canvas.clientWidth, canvas.clientHeight),
+      0.12,
+      0.5,
+      0.9,
+    );
+    composer.addPass(bloom);
+    composer.addPass(new SMAAPass());
+  }
   composer.addPass(new OutputPass());
 
   const loader = new GLTFLoader();
@@ -141,16 +151,22 @@ export function createScene(canvas) {
     if (width === 0 || height === 0) return;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     composer.setSize(width, height);
-    bloom.setSize(width, height);
+    bloom?.setSize(width, height);
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => {
+    window.setTimeout(resize, 60);
+  });
+  window.visualViewport?.addEventListener('resize', resize);
 
   function renderFrame() {
     controls.update();
-    composer.render();
+    if (mobile) renderer.render(scene, camera);
+    else composer.render();
   }
 
   /**
