@@ -369,3 +369,31 @@ export function sourcesWithCharacters() {
   }
   return CHARACTER_SOURCES.map((s) => ({ ...s, count: counts.get(s.id) ?? 0 })).filter((s) => s.count > 0);
 }
+
+/** 달리기 게임에 쓸 수 있는(대개 리그·애니 포함) 출처 */
+export const RUNNABLE_SOURCE_IDS = new Set([
+  'quaternius',
+  'quaternius_cdn',
+  'vuena',
+  'kaykit',
+  'jsdelivr_kaykit',
+  'vibeassets',
+  'meshy',
+  'almighty',
+  'kenney',
+  'cinevva',
+  'papyszoo',
+  'opengameart',
+  'khronos',
+  'threejs',
+  'babylon',
+  'founden',
+  'modelviewer',
+]);
+
+export function runnableCharacters(hiddenIds = []) {
+  const hidden = new Set(hiddenIds);
+  return CHARACTERS.filter(
+    (c) => RUNNABLE_SOURCE_IDS.has(c.sourceId) && !hidden.has(c.id),
+  );
+}
