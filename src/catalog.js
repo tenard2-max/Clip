@@ -106,6 +106,7 @@ export const CHARACTERS = [
   // Cinevva
   { id: 'cv_female', name: 'Cinevva 여성 A', file: 'cinevva/character-female-a-complete.glb', style: 'stylized', sourceId: 'cinevva', source: 'Cinevva', note: 'CC0' },
   { id: 'cv_casual', name: '캐주얼 여성', file: 'cinevva/Casual_Female.glb', style: 'stylized', sourceId: 'cinevva', source: 'Cinevva', note: '애니' },
+  { id: 'cv_soldier', name: '모듈러 솔저', file: 'cinevva/modular_soldier.glb', style: 'stylized', sourceId: 'cinevva', source: 'Cinevva', note: '모듈러' },
 
   // Khronos
   { id: 'k_cesium', name: 'Cesium Man', file: 'khronos/CesiumMan.glb', style: 'sample', sourceId: 'khronos', source: 'Khronos', note: '샘플' },
@@ -115,12 +116,9 @@ export const CHARACTERS = [
 
   // three.js
   { id: 't_robot', name: 'Robot Expressive', file: 'threejs/RobotExpressive.glb', style: 'sample', sourceId: 'threejs', source: 'three.js', note: '샘플' },
-  { id: 't_soldier', name: 'Soldier', file: 'threejs/Soldier.glb', style: 'sample', sourceId: 'threejs', source: 'three.js', note: '샘플' },
-  { id: 't_xbot', name: 'Xbot', file: 'threejs/Xbot.glb', style: 'sample', sourceId: 'threejs', source: 'three.js', note: '샘플' },
 
   // model-viewer
-  { id: 'mv_astro', name: 'Astronaut', file: 'modelviewer/Astronaut.glb', style: 'sample', sourceId: 'modelviewer', source: 'model-viewer', note: '샘플' },
-  { id: 'mv_neil', name: 'Neil Armstrong', file: 'modelviewer/NeilArmstrong.glb', style: 'sample', sourceId: 'modelviewer', source: 'model-viewer', note: '샘플' },
+  { id: 'mv_robot', name: 'MV Robot', file: 'modelviewer/RobotExpressive.glb', style: 'sample', sourceId: 'modelviewer', source: 'model-viewer', note: '샘플' },
 
   // Babylon
   { id: 'bb_hv', name: 'HV Girl', file: 'babylon/HVGirl.glb', style: 'sample', sourceId: 'babylon', source: 'Babylon.js', note: '샘플' },
@@ -153,6 +151,7 @@ export const CHARACTERS = [
   // jsDelivr KayKit
   { id: 'jdk_barb', name: 'Barbarian (CDN)', file: 'jsdelivr_kaykit/Barbarian.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
   { id: 'jdk_rogue', name: 'Rogue (CDN)', file: 'jsdelivr_kaykit/Rogue.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
+  { id: 'jdk_mage', name: 'Mage (CDN)', file: 'jsdelivr_kaykit/Mage.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
 ];
 
 export const STYLE_FILTERS = [
