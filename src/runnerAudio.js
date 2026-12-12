@@ -98,6 +98,11 @@ export class RunnerAudio {
       else if (name === 'pickup') this.#blip();
       else if (name === 'step') this.#tone(160, 90, 0.045, 'triangle', 0.035);
       else if (name === 'wind') this.#wind();
+      else if (name === 'bow') this.#bow();
+      else if (name === 'death') this.#death();
+      else if (name === 'wave') this.#wave();
+      else if (name === 'upgrade') this.#arp();
+      else if (name === 'gameover') this.#crash();
     } catch (err) {
       console.warn('[audio]', err);
     }
@@ -274,6 +279,57 @@ export class RunnerAudio {
     filter.connect(gain);
     src.start();
     src.stop(ctx.currentTime + 1.45);
+  }
+
+  /** 활시위. 짧은 현 소리와 바람. */
+  #bow() {
+    this.#tone(720, 210, 0.08, 'triangle', 0.11);
+    const { ctx, gain } = this.#env();
+    const src = ctx.createBufferSource();
+    src.buffer = this.#noiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 1200;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.07);
+    src.connect(filter);
+    filter.connect(gain);
+    src.start();
+    src.stop(ctx.currentTime + 0.08);
+  }
+
+  #death() {
+    this.#tone(240, 70, 0.2, 'triangle', 0.1);
+    const { ctx, gain } = this.#env();
+    const src = ctx.createBufferSource();
+    src.buffer = this.#noiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(700, ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.22);
+    gain.gain.setValueAtTime(0.16, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+    src.connect(filter);
+    filter.connect(gain);
+    src.start();
+    src.stop(ctx.currentTime + 0.26);
+  }
+
+  #wave() {
+    [494, 659, 784].forEach((freq, i) => {
+      const { ctx, gain } = this.#env();
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      const t = ctx.currentTime + i * 0.09;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
   }
 
   #crash() {

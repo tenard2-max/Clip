@@ -87,3 +87,9 @@ Studio Small 08 HDRI — Poly Haven CC0
 NPC는 이미 들어 있는 Quaternius CC0 캐릭터(`wizard`, `witch`, `knight-male`)를 쓴다.
 
 RPG BGM 은 달리기와 같은 `public/audio/runner-bgm.mp3` 다. 효과음은 Web Audio 합성이다.
+
+## 활쟁이
+
+원형 경기장, 활, 화살, 슬라임·해골·박쥐·우두머리는 모두 절차적 도형이다.
+추가한 바이너리 에셋은 없다. BGM 은 달리기와 같은 `public/audio/runner-bgm.mp3` 를 그대로 쓰고,
+활시위·적중·처치·웨이브·강화·게임 오버 효과음은 Web Audio 로 합성한다.
