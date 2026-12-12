@@ -97,13 +97,20 @@ export class RunnerGame {
     this.root.visible = true;
     this.root.clear();
 
+    this.#setForgeVisible(false);
     this.#buildTrack();
-    await this.#loadRunner(character);
+    this.#placeRunnerCamera(true);
     this.#bindPlayInput();
+    this.#hud();
+    await this.#loadRunnerOrFallback(character);
+    this.#placeRunnerCamera(true);
     this.#hud();
   }
 
   stop(notify = true) {
+    this._runToken = (this._runToken || 0) + 1;
+    clearTimeout(this._loadTimer);
+    this._charAbort?.abort();
     this.#unbindPlayInput();
     this._keys.clear();
     this.active = false;
@@ -122,6 +129,7 @@ export class RunnerGame {
         }
       });
     }
+    this.#setForgeVisible(true);
     this.world.controls.enabled = true;
     this.world.controls.target.set(0, 1.0, 0);
     this.world.camera.position.set(2.35, 1.55, 3.25);
@@ -195,6 +203,22 @@ export class RunnerGame {
     this.#hud();
   }
 
+  #setForgeVisible(visible) {
+    const scene = this.world.scene;
+    if (visible) {
+      for (const obj of this._forgeHidden || []) obj.visible = true;
+      this._forgeHidden = [];
+      return;
+    }
+    this._forgeHidden = [];
+    for (const child of scene.children) {
+      if (child === this.root || child.isLight) continue;
+      if (!child.visible) continue;
+      child.visible = false;
+      this._forgeHidden.push(child);
+    }
+  }
+
   #buildTrack() {
     const groundMat = new THREE.MeshStandardMaterial({
       color: 0x2a3344,
@@ -229,11 +253,79 @@ export class RunnerGame {
     const coarse = window.matchMedia?.('(pointer: coarse)')?.matches;
     key.castShadow = !coarse;
     this.root.add(key);
+    // 로딩 중에도 트랙에 무언가 보이게 가까운 장애물을 하나 둔다.
+    this.#spawnObstacleRow(-8);
   }
 
-  async #loadRunner(character) {
+  async #loadRunnerOrFallback(character) {
+    const token = ++this._runToken;
+    const abort = new AbortController();
+    this._charAbort = abort;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      if (token !== this._runToken) return;
+      timedOut = true;
+      abort.abort();
+      if (this.active && !this.character) {
+        this.#usePlaceholder();
+        this.hooks.onNotice?.('15초 안에 캐릭터가 오지 않아 간단한 주자로 달립니다.');
+        report({ phase: 'fallback', loaded: 0, total: 0, label: '' });
+      }
+    }, 15000);
+    this._loadTimer = timer;
+    const report = (info) => this.hooks.onLoading?.(info);
+    report({ phase: 'character', loaded: 0, total: 0, label: '트랙 준비됨 · 캐릭터 받는 중…' });
+    try {
+      await this.#loadRunner(character, abort.signal, (progress) => {
+        if (timedOut || abort.signal.aborted || !this.active) return;
+        const pct = progress.total ? Math.min(99, Math.round((progress.loaded / progress.total) * 100)) : null;
+        report({
+          phase: 'character',
+          loaded: progress.loaded,
+          total: progress.total,
+          label: pct == null ? '캐릭터 받는 중…' : `캐릭터 받는 중… ${pct}%`,
+        });
+      });
+      clearTimeout(timer);
+      if (!this.active || timedOut) return;
+      report({ phase: 'ready', loaded: 1, total: 1, label: '' });
+    } catch (err) {
+      clearTimeout(timer);
+      if (!this.active || err?.name === 'AbortError') {
+        if (timedOut && this.active && !this.character) this.#usePlaceholder();
+        return;
+      }
+      if (!this.character) this.#usePlaceholder();
+      this.hooks.onNotice?.(err?.message || '캐릭터를 열지 못했습니다. 간단한 주자로 달립니다.');
+    }
+  }
+
+  #usePlaceholder() {
+    const old = this.root.getObjectByName('RunnerPlaceholder');
+    if (old) this.root.remove(old);
+    const group = new THREE.Group();
+    group.name = 'RunnerPlaceholder';
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd4b45a, roughness: 0.45, metalness: 0.2 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.62, 4, 10), mat);
+    body.position.y = 0.68;
+    body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), mat);
+    head.position.y = 1.22;
+    head.castShadow = true;
+    group.add(body, head);
+    group.position.set(LANE_X[this.targetLane], 0, 0);
+    group.rotation.y = Math.PI;
+    this.root.add(group);
+    this.character = group;
+    this.mixer = null;
+    this.runAction = null;
+    this._charY = 0;
+  }
+
+  async #loadRunner(character, signal, onProgress) {
     const url = characterUrl(character.file);
-    const gltf = await loadGltf(this.world.loader, url, { role: 'character' });
+    const gltf = await loadGltf(this.world.loader, url, { role: 'character', signal, onProgress });
+    if (signal?.aborted || !this.active) return;
     const model = cloneSkinned(gltf.scene);
     const anims = gltf.animations ?? [];
 
@@ -270,7 +362,10 @@ export class RunnerGame {
     // 장애물이 z+로 이동해 다가오므로 캐릭터는 -Z를 바라봄 → rotation.y = 0 if facing -Z in model...
     // Quaternius often faces +Z. Obstacles come from -Z toward +Z. Character should face -Z (into the run).
     model.rotation.y = Math.PI;
+    if (signal?.aborted || !this.active) return;
 
+    const placeholder = this.root.getObjectByName('RunnerPlaceholder');
+    if (placeholder) this.root.remove(placeholder);
     this.root.add(model);
     this.character = model;
 
@@ -335,21 +430,25 @@ export class RunnerGame {
     this.#hud();
   }
 
-  #updateCamera() {
-    if (!this.character) return;
+  #placeRunnerCamera(instant = false) {
     const cam = this.world.camera;
+    const focus = this.character?.position;
+    const fx = focus?.x ?? 0;
+    const fy = focus?.y ?? 0;
+    const fz = focus?.z ?? 0;
     const portrait = cam.aspect < 1;
     const target = this._tmp.set(
-      this.character.position.x * 0.35,
-      this.character.position.y + (portrait ? 2.15 : 1.6),
-      this.character.position.z + (portrait ? 8.4 : 6.5),
+      fx * 0.35,
+      fy + (portrait ? 2.15 : 1.6),
+      fz + (portrait ? 8.4 : 6.5),
     );
-    cam.position.lerp(target, 0.12);
-    cam.lookAt(
-      this.character.position.x,
-      this.character.position.y + 1.0,
-      this.character.position.z - 4,
-    );
+    if (instant) cam.position.copy(target);
+    else cam.position.lerp(target, 0.12);
+    cam.lookAt(fx, fy + 1.0, fz - 4);
+  }
+
+  #updateCamera() {
+    this.#placeRunnerCamera(false);
   }
 
   #bindPlayInput() {

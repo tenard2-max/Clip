@@ -175,8 +175,11 @@ export function createScene(canvas) {
    * (fromEquirectangular 후 pmrem.dispose() 하면 env 텍스처가 같이 죽는다)
    */
   async function ready() {
+    const timeout = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('HDRI timeout')), 8000);
+    });
     try {
-      const hdr = await new HDRLoader().loadAsync(HDRI_URL);
+      const hdr = await Promise.race([new HDRLoader().loadAsync(HDRI_URL), timeout]);
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       scene.environment = hdr;
       scene.environmentIntensity = 0.675;
@@ -200,15 +203,113 @@ export function createScene(canvas) {
   };
 }
 
-/** GLB를 로드해 그림자·PBR 보강을 적용한다. */
+/**
+ * 그래픽 컨텍스트가 죽으면 화면 안내를 띄울 수 있게 알린다.
+ * Three가 복구를 시도하도록 lost 이벤트는 preventDefault 한다.
+ */
+export function bindGpuGuards(canvas, hooks) {
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    hooks.onLost?.();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    hooks.onRestored?.();
+  });
+}
+
+function downscaleImage(image, maxSize) {
+  const width = image.width || image.videoWidth || 0;
+  const height = image.height || image.videoHeight || 0;
+  if (!width || !height) return null;
+  if (width <= maxSize && height <= maxSize) return null;
+  const scale = maxSize / Math.max(width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** 폰 GPU 메모리를 넘기지 않도록 큰 텍스처만 줄인다. 다운로드 크기는 변하지 않는다. */
+function downscaleSceneTextures(root) {
+  const seen = new Set();
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      for (const key of Object.keys(mat)) {
+        const value = mat[key];
+        if (!value?.isTexture || seen.has(value) || !value.image) continue;
+        seen.add(value);
+        const big = Math.max(value.image.width || 0, value.image.height || 0);
+        const cap = big > 2048 ? 512 : 1024;
+        const next = downscaleImage(value.image, cap);
+        if (!next) continue;
+        value.image = next;
+        value.needsUpdate = true;
+      }
+    }
+  });
+}
+
+/**
+ * XMLHttpRequest를 쓴다.
+ * WebKit에서 fetch body 스트림(getReader)이 GLB에서 끝나지 않아 캐릭터가 영영 안 뜬다.
+ */
+function fetchBuffer(url, { signal, onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.responseType = 'arraybuffer';
+    xhr.onprogress = (event) => {
+      onProgress?.({
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : 0,
+      });
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.({ loaded: xhr.response.byteLength, total: xhr.response.byteLength });
+        resolve(xhr.response);
+        return;
+      }
+      reject(new Error(`모델을 받지 못했습니다 (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('모델을 받지 못했습니다'));
+    xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.send();
+  });
+}
+
+function parseGltf(loader, buffer, url) {
+  const slash = url.lastIndexOf('/');
+  const resourcePath = slash >= 0 ? url.slice(0, slash + 1) : '';
+  return new Promise((resolve, reject) => {
+    loader.parse(buffer, resourcePath, resolve, reject);
+  });
+}
+
+/** GLB를 로드해 그림자·PBR 보강을 적용한다. signal 로 이전 요청을 취소할 수 있다. */
 export async function loadGltf(loader, url, options = {}) {
-  const gltf = await loader.loadAsync(url);
+  const buffer = await fetchBuffer(url, {
+    signal: options.signal,
+    onProgress: options.onProgress,
+  });
+  if (options.signal?.aborted) {
+    throw new DOMException('aborted', 'AbortError');
+  }
+  const gltf = await parseGltf(loader, buffer, url);
   gltf.scene.traverse((obj) => {
     if (obj.isMesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
     }
   });
+  if (prefersMobileGpu()) downscaleSceneTextures(gltf.scene);
   enhanceMaterials(gltf.scene, { role: options.role ?? 'prop' });
   return gltf;
 }

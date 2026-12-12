@@ -45,6 +45,8 @@ export class EquipController {
     this.followers = [];
     this.landmarks = null;
     this.fitNote = null;
+    this._token = 0;
+    this._abort = null;
     this.facing = 1;
     this.headSize = 0.28;
     this.crownGap = 0.3;
@@ -66,11 +68,15 @@ export class EquipController {
     this._weaponQuat = new THREE.Quaternion();
   }
 
-  async #loadCached(url, role = 'prop') {
+  async #loadCached(url, role = 'prop', options = {}) {
     if (this.cache.has(url)) {
+      options.onProgress?.({ loaded: 1, total: 1 });
       return cloneSkinned(this.cache.get(url));
     }
-    const gltf = await loadGltf(this.loader, url, { role });
+    const gltf = await loadGltf(this.loader, url, { role, ...options });
+    if (options.signal?.aborted) {
+      throw new DOMException('aborted', 'AbortError');
+    }
     this.cache.set(url, gltf.scene);
     this.cache.set(`${url}::anims`, gltf.animations ?? []);
     return cloneSkinned(gltf.scene);
@@ -326,11 +332,25 @@ export class EquipController {
     }
   }
 
-  async setCharacter(character) {
+  async setCharacter(character, hooks = {}) {
     this.#remember();
     const saved = { ...(this.loadouts.get(character.id) ?? emptyLoadout()) };
+    const token = ++this._token;
+    this._abort?.abort();
+    const abort = new AbortController();
+    this._abort = abort;
     const url = characterUrl(character.file);
-    const model = await this.#loadCached(url, 'character');
+    let model;
+    try {
+      model = await this.#loadCached(url, 'character', {
+        signal: abort.signal,
+        onProgress: hooks.onProgress,
+      });
+    } catch (err) {
+      if (err?.name === 'AbortError' || token !== this._token) return null;
+      throw err;
+    }
+    if (token !== this._token || abort.signal.aborted) return null;
     const anims = this.#getAnims(url);
 
     this.#clearVisuals();
