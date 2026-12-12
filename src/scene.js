@@ -28,14 +28,15 @@ export function createScene(canvas) {
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
+  // 발산(블룸·라이트)은 50% 축소, 노출은 가독성 유지용으로만 소폭 하향
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x121018);
   scene.fog = new THREE.Fog(0x121018, 10, 28);
-  scene.environmentIntensity = 1.25;
+  scene.environmentIntensity = 0.625;
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   // HDRI 로드 전 임시 IBL (금속이 완전히 검게 보이지 않게)
@@ -58,11 +59,11 @@ export function createScene(canvas) {
   controls.maxDistance = 8;
   controls.maxPolarAngle = Math.PI * 0.49;
 
-  // IBL이 주 조명, 디렉셔널은 하이라이트·그림자용으로만
-  const hemi = new THREE.HemisphereLight(0xfff0dd, 0x1a1524, 0.28);
+  // IBL이 주 조명, 디렉셔널은 하이라이트·그림자용으로만 (발산 강도 50% 축소)
+  const hemi = new THREE.HemisphereLight(0xfff0dd, 0x1a1524, 0.14);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xffe2c4, 1.55);
+  const key = new THREE.DirectionalLight(0xffe2c4, 0.775);
   key.position.set(3.8, 6.2, 2.8);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -76,11 +77,11 @@ export function createScene(canvas) {
   key.shadow.camera.bottom = -4;
   scene.add(key);
 
-  const fill = new THREE.DirectionalLight(0x9ec8ff, 0.42);
+  const fill = new THREE.DirectionalLight(0x9ec8ff, 0.21);
   fill.position.set(-3.2, 2.4, -2.2);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0xffd27a, 0.65);
+  const rim = new THREE.DirectionalLight(0xffd27a, 0.325);
   rim.position.set(-0.5, 3.2, -4.5);
   scene.add(rim);
 
@@ -90,7 +91,7 @@ export function createScene(canvas) {
       color: 0x1c1824,
       roughness: 0.55,
       metalness: 0.35,
-      envMapIntensity: 0.85,
+      envMapIntensity: 0.425,
     }),
   );
   ground.rotation.x = -Math.PI / 2;
@@ -103,9 +104,9 @@ export function createScene(canvas) {
       color: 0xc9a227,
       metalness: 0.92,
       roughness: 0.22,
-      clearcoat: 0.4,
+      clearcoat: 0.2,
       clearcoatRoughness: 0.15,
-      envMapIntensity: 1.4,
+      envMapIntensity: 0.7,
       side: THREE.DoubleSide,
     }),
   );
@@ -120,9 +121,9 @@ export function createScene(canvas) {
 
   const bloom = new UnrealBloomPass(
     new THREE.Vector2(canvas.clientWidth, canvas.clientHeight),
-    0.24,
+    0.12,
     0.5,
-    0.85,
+    0.9,
   );
   composer.addPass(bloom);
 
@@ -162,7 +163,7 @@ export function createScene(canvas) {
       const hdr = await new HDRLoader().loadAsync(HDRI_URL);
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       scene.environment = hdr;
-      scene.environmentIntensity = 1.35;
+      scene.environmentIntensity = 0.675;
       fallbackEnv = null;
     } catch (err) {
       console.warn('[scene] HDRI load failed, keeping RoomEnvironment', err);

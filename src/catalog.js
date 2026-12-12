@@ -1,7 +1,7 @@
 /** 다중 출처·다중 스타일 인물 + Grab3D 맞춤 갑옷 카탈로그 (CC0) */
 
 /**
- * 인물 출처 사이트 (최대 20). UI 필터·표시용.
+ * 인물 출처 사이트. UI 필터·표시용.
  * id는 CHARACTERS.sourceId 와 연결된다.
  */
 export const CHARACTER_SOURCES = [
@@ -25,10 +25,16 @@ export const CHARACTER_SOURCES = [
   { id: 'scitizia', label: 'Scitizia', url: 'https://github.com/kayquer/scitizia-pessoas-64' },
   { id: 'nasa', label: 'NASA', url: 'https://nasa.gov/' },
   { id: 'jsdelivr_kaykit', label: 'jsDelivr KayKit', url: 'https://www.jsdelivr.com/' },
+  // —— 고퀄 신규 5사이트 (치비/리얼 아바타급)
+  { id: 'mint', label: 'Mint', url: 'https://mint.gg/' },
+  { id: 'rocketbox', label: 'Rocketbox', url: 'https://github.com/microsoft/Microsoft-Rocketbox' },
+  { id: 'almighty', label: 'Almighty', url: 'https://almighty.you/game-characters' },
+  { id: 'talkingavatar', label: 'Talking Avatar', url: 'https://github.com/interviewflowai/talking-avatar' },
+  { id: 'huggingface', label: 'Hugging Face', url: 'https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb' },
 ];
 
 /**
- * style: realistic | stylized | blocky | cinematic | sample
+ * style: realistic | stylized | blocky | cinematic | sample | chibi
  * file: public/models/characters/ 기준 상대 경로
  */
 export const CHARACTERS = [
@@ -152,10 +158,44 @@ export const CHARACTERS = [
   { id: 'jdk_barb', name: 'Barbarian (CDN)', file: 'jsdelivr_kaykit/Barbarian.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
   { id: 'jdk_rogue', name: 'Rogue (CDN)', file: 'jsdelivr_kaykit/Rogue.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
   { id: 'jdk_mage', name: 'Mage (CDN)', file: 'jsdelivr_kaykit/Mage.glb', style: 'stylized', sourceId: 'jsdelivr_kaykit', source: 'jsDelivr KayKit', note: 'CDN' },
+
+  // —— Mint (치비·요정·애니 · 고퀄 스타일라이즈)
+  { id: 'mint_chibi_elf', name: '치비 엘프', file: 'mint/chibi-elf-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 치비' },
+  { id: 'mint_chibi_princess', name: '치비 공주', file: 'mint/chibi-princess-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 치비' },
+  { id: 'mint_chibi_girl', name: '치비 걸', file: 'mint/chibi-girl-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 치비' },
+  { id: 'mint_chibi_wizard', name: '치비 위자드', file: 'mint/chibi-wizard-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 치비' },
+  { id: 'mint_chibi_knight', name: '치비 나이트', file: 'mint/chibi-knight-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 치비' },
+  { id: 'mint_fairy', name: '카툰 페어리', file: 'mint/cartoon-fairy-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 요정' },
+  { id: 'mint_forest_fairy', name: '숲 페어리', file: 'mint/forest-fairy-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄 요정' },
+  { id: 'mint_princess', name: '판타지 공주', file: 'mint/fantasy-princess-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄' },
+  { id: 'mint_anime_princess', name: '애니 공주', file: 'mint/anime-princess-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니' },
+  { id: 'mint_anime_prince', name: '애니 왕자', file: 'mint/anime-prince-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니' },
+
+  // —— Microsoft Rocketbox (MIT · 리서치급 휴머노이드)
+  { id: 'rb_f_adult', name: '성인 여성', file: 'rocketbox/female-adult-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 리그' },
+  { id: 'rb_m_adult', name: '성인 남성', file: 'rocketbox/male-adult-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 리그' },
+  { id: 'rb_f_child', name: '여아', file: 'rocketbox/female-child-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 아동' },
+  { id: 'rb_m_child', name: '남아', file: 'rocketbox/male-child-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 아동' },
+  { id: 'rb_f_child2', name: '여아 2', file: 'rocketbox/female-child-02.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 아동' },
+  { id: 'rb_biz_f', name: '비즈니스 여성', file: 'rocketbox/business-female-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT' },
+  { id: 'rb_sports_f', name: '스포츠 여성', file: 'rocketbox/sports-female-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT' },
+  { id: 'rb_fire_m', name: '소방관', file: 'rocketbox/fire-male-02.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT' },
+
+  // —— Almighty (CC0 · PBR 게임 캐릭터)
+  { id: 'al_orc', name: '오크 쿡', file: 'almighty/orc-cook.glb', style: 'cinematic', sourceId: 'almighty', source: 'Almighty', note: 'PBR · 애니' },
+  { id: 'al_boar', name: '워 보어', file: 'almighty/war-boar.glb', style: 'cinematic', sourceId: 'almighty', source: 'Almighty', note: 'PBR · 사족' },
+
+  // —— Talking Avatar (MIT · Rocketbox 기반 웹 아바타)
+  { id: 'ta_female', name: '토킹 여성', file: 'talkingavatar/female.glb', style: 'realistic', sourceId: 'talkingavatar', source: 'Talking Avatar', note: 'MIT · 블렌드셰이프' },
+  { id: 'ta_male', name: '토킹 남성', file: 'talkingavatar/male.glb', style: 'realistic', sourceId: 'talkingavatar', source: 'Talking Avatar', note: 'MIT · 블렌드셰이프' },
+
+  // —— Hugging Face Rocketbox GLB 팩
+  { id: 'hf_f10', name: 'HF 성인 여성 10', file: 'huggingface/female-adult-10.glb', style: 'realistic', sourceId: 'huggingface', source: 'Hugging Face', note: 'MIT · meshopt' },
 ];
 
 export const STYLE_FILTERS = [
   { id: 'all', label: '전체' },
+  { id: 'chibi', label: '치비고퀄' },
   { id: 'realistic', label: '리얼' },
   { id: 'stylized', label: '로우폴리' },
   { id: 'cinematic', label: '시네마틱' },

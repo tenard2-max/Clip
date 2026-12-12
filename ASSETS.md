@@ -2,7 +2,18 @@
 
 번들 3D 모델은 가능한 한 **CC0 / 퍼블릭 도메인 / 엔진 샘플(재배포 허용)** 만 사용합니다.
 
-## 인물 출처 (UI에 연결됨 · 18사이트)
+## 인물 출처 (UI에 연결됨)
+
+### 고퀄 신규 (캐치티니핑급+)
+| 출처 | URL | 비고 |
+|------|-----|------|
+| Mint | https://mint.gg/ | 치비·요정·애니 CC0 |
+| Rocketbox | https://github.com/microsoft/Microsoft-Rocketbox | Microsoft MIT 아바타 |
+| Almighty | https://almighty.you/game-characters | CC0 PBR |
+| Talking Avatar | https://github.com/interviewflowai/talking-avatar | MIT 웹 아바타 |
+| Hugging Face | https://huggingface.co/datasets/codepawl/rocketbox-avatars-glb | Rocketbox GLB 팩 |
+
+### 기존 출처
 
 | 출처 | URL |
 |------|-----|

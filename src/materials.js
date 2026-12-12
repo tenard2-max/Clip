@@ -27,7 +27,7 @@ function polishMaterial(mat, isArmor) {
     return mat;
   }
 
-  mat.envMapIntensity = Math.max(mat.envMapIntensity ?? 1, isArmor ? 1.45 : 1.15);
+  mat.envMapIntensity = Math.max(mat.envMapIntensity ?? 1, isArmor ? 0.725 : 0.575);
 
   const looksMetal = inferMetal(mat);
   if (!looksMetal) {
@@ -44,8 +44,8 @@ function polishMaterial(mat, isArmor) {
 
   physical.metalness = metalness;
   physical.roughness = roughness;
-  physical.envMapIntensity = isArmor ? 1.55 : 1.25;
-  physical.clearcoat = Math.max(physical.clearcoat ?? 0, isArmor ? 0.28 : 0.12);
+  physical.envMapIntensity = isArmor ? 0.775 : 0.625;
+  physical.clearcoat = Math.max(physical.clearcoat ?? 0, isArmor ? 0.14 : 0.06);
   physical.clearcoatRoughness = Math.min(physical.clearcoatRoughness ?? 1, 0.22);
   physical.specularIntensity = Math.max(physical.specularIntensity ?? 1, 1.1);
   physical.needsUpdate = true;
