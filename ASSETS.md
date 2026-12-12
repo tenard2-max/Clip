@@ -63,3 +63,20 @@ Studio Small 08 HDRI — Poly Haven CC0
 ## 엔진
 
 - Three.js (MIT) · Vite (MIT)
+
+## RPG 모드
+
+3인칭 이동, 추적 카메라, 원기둥·박스 충돌, 키보드/가상 입력, 의뢰 상태의 골격은
+[Veilspire](https://github.com/Lunaneco/veilspire) (MIT, Lunaneco) 에서 가져왔다.
+
+- 저장소: https://github.com/Lunaneco/veilspire
+- 커밋: `4f18423d1cc718014357b4a5de1e142c4f40c41d`
+- 라이선스: MIT (전문은 `THIRD_PARTY_NOTICES.md`)
+- 가져온 부분: `src/util/collisionMath.js`, `src/player/ThirdPersonCamera.js`, `src/core/Input.js`, `src/player/Player.js` 의 지상 이동, `src/quests/QuestSystem.js` 의 의뢰 단계
+- 넣지 않은 것: 비행·수영·주문·성·절차적 월드. 이 저장소의 골짜기 맵·슬라임·대사는 새로 작성했다.
+
+맵의 땅·나무·바위·집은 Three.js 기본 도형이다. `public/models` 에는 환경 키트가 없고,
+Kenney·Quaternius 환경 팩을 통째로 넣으면 번들이 커져서 가져오지 않았다.
+캐릭터와 갑옷은 기존 CC0/퍼미시브 GLB 를 그대로 쓴다.
+
+RPG BGM 은 달리기와 같은 `public/audio/runner-bgm.mp3` 다. 효과음은 Web Audio 합성이다.

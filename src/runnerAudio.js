@@ -92,6 +92,10 @@ export class RunnerAudio {
       else if (name === 'crash') this.#crash();
       else if (name === 'button') this.#tone(640, 480, 0.05, 'square', 0.05);
       else if (name === 'start') this.#start();
+      else if (name === 'hit') this.#tone(240, 110, 0.09, 'square', 0.1);
+      else if (name === 'hurt') this.#tone(280, 70, 0.16, 'sine', 0.12);
+      else if (name === 'talk') this.#tone(540, 680, 0.07, 'sine', 0.06);
+      else if (name === 'pickup') this.#blip();
     } catch (err) {
       console.warn('[audio]', err);
     }
