@@ -170,6 +170,16 @@ export const CHARACTERS = [
   { id: 'mint_princess', name: '판타지 공주', file: 'mint/fantasy-princess-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '고퀄' },
   { id: 'mint_anime_princess', name: '애니 공주', file: 'mint/anime-princess-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니' },
   { id: 'mint_anime_prince', name: '애니 왕자', file: 'mint/anime-prince-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니' },
+  { id: 'mint_anime_mage', name: '애니 메이지 걸', file: 'mint/anime-mage-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_anime_warrior', name: '애니 워리어 걸', file: 'mint/anime-warrior-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_anime_elf', name: '애니 엘프 걸', file: 'mint/anime-elf-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_fantasy_queen', name: '판타지 여왕', file: 'mint/fantasy-queen-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_anime_knight_g', name: '애니 여기사', file: 'mint/anime-knight-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_anime_archer', name: '애니 아처 걸', file: 'mint/anime-archer-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_cartoon_princess', name: '카툰 공주', file: 'mint/cartoon-princess-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_cute_anime_girl', name: '큐트 애니 걸', file: 'mint/cute-anime-girl-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_lp_princess', name: '로우폴리 공주', file: 'mint/low-poly-princess.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
+  { id: 'mint_magical_girl', name: '치비 마법소녀', file: 'mint/chibi-anime-magical-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '애니 공주풍' },
 
   // —— Microsoft Rocketbox (MIT · 리서치급 휴머노이드)
   { id: 'rb_f_adult', name: '성인 여성', file: 'rocketbox/female-adult-01.glb', style: 'realistic', sourceId: 'rocketbox', source: 'Rocketbox', note: 'MIT · 리그' },
