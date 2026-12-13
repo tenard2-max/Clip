@@ -19,22 +19,44 @@ import {
   leechFraction,
   overlapColorHex,
   pickUpgrades,
+  purseThrough,
+  rollShop,
   scaleKind,
+  SHOP_WEAPONS,
   stackHud,
+  stageGold,
   volleyPlan,
   waveEnemyCount,
   wavePlan,
+  weaponPrice,
 } from './balance.js';
 
-test('1웨이브는 슬라임만 적고, 5웨이브는 우두머리다', () => {
+test('1웨이브는 슬라임만 적고, 10웨이브는 우두머리다', () => {
   const first = wavePlan(1);
   assert.equal(first.boss, false);
   assert.deepEqual(first.spawns.map((spawn) => spawn.kind), ['slime']);
   assert.ok(first.spawns[0].count <= 4);
-  const boss = wavePlan(5);
+  assert.equal(wavePlan(5).boss, false);
+  const boss = wavePlan(10);
   assert.equal(boss.boss, true);
   assert.equal(boss.spawns.find((spawn) => spawn.kind === 'boss')?.count, 1);
-  assert.equal(wavePlan(10).boss, true);
+  assert.equal(wavePlan(20).boss, true);
+  assert.equal(wavePlan(9).boss, false);
+});
+
+test('골드는 스테이지×100, 보스 스테이지는 스테이지×200 이다', () => {
+  assert.equal(stageGold(1), 100);
+  assert.equal(stageGold(9), 900);
+  assert.equal(stageGold(10), 2000);
+  assert.equal(stageGold(11), 1100);
+  assert.equal(purseThrough(10), 6500);
+  const run = createRun();
+  const shop = rollShop(run, 10, () => 0);
+  assert.equal(shop.length, 3);
+  assert.ok(shop.every((item) => item.price <= purseThrough(10)));
+  assert.ok(Math.min(...shop.map((item) => item.price)) * 2 < purseThrough(10));
+  const pricey = SHOP_WEAPONS.reduce((best, item) => Math.max(best, weaponPrice(item, 10)), 0);
+  assert.ok(pricey <= purseThrough(10));
 });
 
 test('웨이브가 올라갈수록 적이 늘고 종류가 섞인다', () => {

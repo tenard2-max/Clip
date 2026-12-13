@@ -20,6 +20,10 @@ import {
   moveSpeed,
   overlapColorHex,
   pickUpgrades,
+  applyWeaponGrant,
+  isBossWave,
+  rollShop,
+  stageGold,
   scaleKind,
   stackHud,
   volleyPlan,
@@ -134,6 +138,8 @@ export class ArcherGame {
     this.particles = [];
     this.offer = null;
     this.offerKey = 0;
+    this.shop = null;
+    this.shopKey = 0;
     this.banner = '1 웨이브';
     this.hits = 0;
     this.aimYaw = Math.PI;
@@ -193,6 +199,8 @@ export class ArcherGame {
       hits: this.hits,
       firing: this.firing,
       score: this.run?.score ?? 0,
+      gold: this.run?.gold ?? 0,
+      weaponName: this.run?.weapon || '',
       best: this.best,
       hp: Math.round(this.run?.hp ?? 0),
       maxHp: Math.round(this.run?.maxHp ?? 0),
@@ -218,6 +226,8 @@ export class ArcherGame {
         ? this.offer.map((item) => ({ id: item.id, name: item.name, desc: item.desc }))
         : null,
       offerKey: this.offerKey,
+      shop: this.phase === 'shop' ? this.shop : null,
+      shopKey: this.shopKey || 0,
       gameOver: this.phase === 'over',
       banner: this.banner,
       aimX: this.aimX,
@@ -402,7 +412,7 @@ export class ArcherGame {
   }
 
   #simulate(dt) {
-    const locked = this.phase === 'upgrade' || this.phase === 'over';
+    const locked = this.phase === 'upgrade' || this.phase === 'shop' || this.phase === 'over';
     this.fireCd = Math.max(0, this.fireCd - dt);
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     this.pull = Math.max(0, this.pull - dt);
@@ -494,7 +504,7 @@ export class ArcherGame {
   #beginFight() {
     if (this.phase === 'fight') return;
     this.phase = 'fight';
-    this.banner = this.wave % 5 === 0 ? `${this.wave} 웨이브 · 우두머리` : `${this.wave} 웨이브`;
+    this.banner = isBossWave(this.wave) ? `${this.wave} 스테이지 · 우두머리` : `${this.wave} 스테이지`;
     this.#queueWave();
     this.audio?.play('wave');
   }
@@ -503,19 +513,64 @@ export class ArcherGame {
     if (this.phase !== 'fight') return;
     this.phase = 'break';
     this.breakT = BREAK_TIME;
-    this.banner = '숨 고르기';
+    const payout = stageGold(this.wave);
+    this.run.gold = (this.run.gold || 0) + payout;
+    this.banner = isBossWave(this.wave)
+      ? `우두머리 처치 · +${payout} 골드`
+      : `+${payout} 골드`;
     this.firing = false;
+    this.#floater(`+${payout} 골드`, this.position.x, 0.9, this.position.z, '#f0dfab');
     this.#addScore(12 * this.wave);
   }
 
   #openUpgrade() {
     if (this.phase === 'upgrade' || this.phase === 'over') return;
+    this.firing = false;
+    this.input.releaseStick();
+    if (isBossWave(this.wave)) {
+      this.phase = 'shop';
+      this.shop = rollShop(this.run, this.wave);
+      this.shopKey = (this.shopKey || 0) + 1;
+      this.offer = null;
+      this.banner = '무기 상점';
+      return;
+    }
     this.phase = 'upgrade';
+    this.shop = null;
     this.offer = pickUpgrades(this.run);
     this.offerKey += 1;
     this.banner = '강화를 고르세요';
-    this.firing = false;
-    this.input.releaseStick();
+  }
+
+  buyWeapon(id) {
+    if (this.phase !== 'shop' || !this.shop) return false;
+    const item = this.shop.find((weapon) => weapon.id === id);
+    if (!item || (this.run.gold || 0) < item.price) return false;
+    this.run.gold -= item.price;
+    applyWeaponGrant(this.run, item);
+    if (!this.loadout) {
+      this.loadout = { helmet: null, chest: null, legs: null, shield: null, weapon: null };
+    }
+    this.loadout.weapon = item.id;
+    this.shop = this.shop.filter((weapon) => weapon.id !== item.id);
+    this.shopKey += 1;
+    this.banner = `${item.name} 장착 · 골드 ${this.run.gold}`;
+    this.audio?.play('upgrade');
+    this.#floater(item.name, this.position.x, 0.72, this.position.z, '#f0dfab');
+    this.#remountArmor();
+    this.#emit();
+    return true;
+  }
+
+  leaveShop() {
+    if (this.phase !== 'shop') return false;
+    this.shop = null;
+    this.wave += 1;
+    this.phase = 'intro';
+    this.introT = INTRO_TIME;
+    this.banner = `${this.wave} 스테이지`;
+    this.#emit();
+    return true;
   }
 
   #queueWave() {
@@ -1587,6 +1642,13 @@ export class ArcherGame {
     }
   }
 
+  #remountArmor() {
+    this._armorAbort?.abort();
+    this.armor?.dispose();
+    this.armor = null;
+    this.#mountArmor(this._token);
+  }
+
   async #mountArmor(token) {
     if (!this.avatar || this.placeholder || !this.loadout) return;
     const filled = ['helmet', 'chest', 'legs', 'shield', 'weapon'].some((slot) => this.loadout[slot]);
@@ -1802,12 +1864,15 @@ export class ArcherGame {
       wave: this.wave,
       remain: this.remain,
       score: this.run.score | 0,
+      gold: this.run.gold | 0,
       best: this.best | 0,
       banner: this.banner,
       phase: this.phase,
       gameOver: this.phase === 'over',
       offer: this.offer,
       offerKey: this.offerKey,
+      shop: this.phase === 'shop' ? this.shop : null,
+      shopKey: this.shopKey || 0,
       touch: this.touchMode,
       stacks: stackHud(this.run),
       mobSpeed: Math.round(mobPace(moveSpeed(this.run), this.wave, 'slime') * 10) / 10,

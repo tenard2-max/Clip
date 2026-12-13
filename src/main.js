@@ -188,6 +188,7 @@ app.innerHTML = `
           <div id="archerMob">몹 2.7</div>
           <div id="archerRemain">남은 적 0</div>
           <div id="archerScore">점수 0</div>
+          <div id="archerGold">골드 0</div>
           <div id="archerBest">최고 0</div>
         </div>
         <div class="archer-tools">
@@ -207,6 +208,14 @@ app.innerHTML = `
         <div class="archer-touch-note">
           <p>가까운 적을 자동으로 조준하고 쏩니다</p>
           <button class="touch-btn touch-btn-exit" id="btnArcherExitTouch" type="button">종료</button>
+        </div>
+      </div>
+      <div class="archer-overlay" id="archerShop" hidden>
+        <div class="archer-overlay-card">
+          <h3>무기 상점</h3>
+          <p id="archerShopGold">보유 골드 0</p>
+          <div class="archer-choices" id="archerShopList"></div>
+          <button class="action-btn" id="btnArcherShopSkip" type="button">다음 스테이지</button>
         </div>
       </div>
       <div class="archer-overlay" id="archerUpgrade" hidden>
@@ -343,6 +352,10 @@ const archerBest = document.querySelector('#archerBest');
 const archerBanner = document.querySelector('#archerBanner');
 const archerUpgrade = document.querySelector('#archerUpgrade');
 const archerChoices = document.querySelector('#archerChoices');
+const archerShop = document.querySelector('#archerShop');
+const archerShopList = document.querySelector('#archerShopList');
+const archerShopGold = document.querySelector('#archerShopGold');
+const archerGold = document.querySelector('#archerGold');
 const archerStacks = document.querySelector('#archerStacks');
 const archerOver = document.querySelector('#archerOver');
 const archerOverText = document.querySelector('#archerOverText');
@@ -414,6 +427,7 @@ let rpgCharacterId = null;
 let archerMode = false;
 let archerCharacterId = null;
 let archerOfferKey = -1;
+let archerShopKey = -1;
 let archerStackKey = '';
 let rpgDialogueKey = -1;
 
@@ -543,10 +557,15 @@ const archer = new ArcherGame(world, runner.audio, {
     if (archerMob) archerMob.textContent = `몹 ${info.mobSpeed}`;
     archerRemain.textContent = `남은 적 ${info.remain}`;
     archerScore.textContent = `점수 ${info.score}`;
+    if (archerGold) archerGold.textContent = `골드 ${info.gold || 0}`;
     archerBest.textContent = `최고 ${info.best}`;
     archerBanner.textContent = info.banner || `${info.wave} 웨이브`;
     archerOver.hidden = !info.gameOver;
     archerUpgrade.hidden = !info.offer;
+    if (archerShop) {
+      archerShop.hidden = !info.shop;
+      if (archerShopGold) archerShopGold.textContent = `보유 골드 ${info.gold || 0}`;
+    }
     if (info.gameOver) {
       archerOverText.textContent = `점수 ${info.score} · 최고 ${info.best}`;
     }
@@ -562,6 +581,21 @@ const archer = new ArcherGame(world, runner.audio, {
         </button>`,
         )
         .join('');
+    }
+    if (archerShopList && info.shopKey !== archerShopKey) {
+      archerShopKey = info.shopKey;
+      const gold = info.gold || 0;
+      archerShopList.innerHTML = (info.shop || [])
+        .map((item) => {
+          const short = gold < item.price;
+          return `
+        <button class="archer-choice" type="button" data-archer-weapon="${item.id}" ${short ? 'disabled' : ''}>
+          <strong>${item.name} · ${item.price} 골드</strong>
+          <small>${item.bonus}</small>
+          <small>${short ? '골드가 부족합니다' : item.desc}</small>
+        </button>`;
+        })
+        .join('') || '<p>팔 무기가 없습니다.</p>';
     }
     const stackKey = (info.stacks || []).map((item) => `${item.id}:${item.count}`).join('|');
     if (stackKey !== archerStackKey) {
@@ -1117,6 +1151,8 @@ async function enterArcher(characterId) {
     archerHud.hidden = false;
     archerOver.hidden = true;
     archerUpgrade.hidden = true;
+    if (archerShop) archerShop.hidden = true;
+    archerShopKey = -1;
     archerNotice.hidden = true;
     archerLoading.hidden = false;
     archerLoadingText.textContent = '경기장을 띄우는 중…';
@@ -1150,6 +1186,7 @@ function leaveArcher() {
   archerHud.hidden = true;
   archerOver.hidden = true;
   archerUpgrade.hidden = true;
+  if (archerShop) archerShop.hidden = true;
   archerLoading.hidden = true;
   archerNotice.hidden = true;
   forgeHud.hidden = false;
@@ -1343,6 +1380,16 @@ archerChoices.addEventListener('click', (event) => {
   if (!btn) return;
   runner.audio.play('button');
   archer.chooseUpgrade(Number(btn.dataset.archerUpgrade));
+});
+archerShopList?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-archer-weapon]');
+  if (!btn || btn.disabled) return;
+  runner.audio.play('button');
+  archer.buyWeapon(btn.dataset.archerWeapon);
+});
+document.querySelector('#btnArcherShopSkip')?.addEventListener('click', () => {
+  runner.audio.play('button');
+  archer.leaveShop();
 });
 document.querySelector('#btnRpgCancel').addEventListener('click', () => closeRpgPicker());
 document.querySelector('#btnRpgExit').addEventListener('click', () => {
