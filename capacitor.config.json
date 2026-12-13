@@ -1,0 +1,21 @@
+{
+  "appId": "com.tenard2.armoryforge",
+  "appName": "Armory Forge",
+  "webDir": "dist",
+  "backgroundColor": "#120e18",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

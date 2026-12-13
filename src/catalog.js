@@ -361,10 +361,21 @@ export function getCharacter(id) {
   return CHARACTERS.find((c) => c.id === id) ?? null;
 }
 
-/** Vite base가 `./` 여도, 하위 경로에 올려도 public 파일이 맞게 열린다. */
+/**
+ * Vite base가 `./` 여도 public 파일이 페이지 기준으로 열린다.
+ * Android WebView(https://localhost)에서는 절대 주소로 풀어
+ * XHR·fetch가 상대 경로를 잘못 붙이지 않게 한다.
+ */
 export function publicAsset(path) {
   const base = import.meta.env?.BASE_URL ?? './';
-  return `${base}${String(path).replace(/^\//, '')}`;
+  const relative = `${base}${String(path).replace(/^\//, '')}`;
+  const baseHref = globalThis.document?.baseURI;
+  if (!baseHref || baseHref === 'about:blank') return relative;
+  try {
+    return new URL(relative, baseHref).href;
+  } catch {
+    return relative;
+  }
 }
 
 export function characterUrl(file) {
