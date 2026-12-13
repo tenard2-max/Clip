@@ -3,6 +3,12 @@ import test from 'node:test';
 import { clampHpStep } from './settings.js';
 import {
   ACTOR_SCALE,
+  CAMERA_ZOOM_MAX,
+  CAMERA_ZOOM_MIN,
+  PC_ACTOR_SCALE,
+  actorScaleFor,
+  cameraDistanceScale,
+  cameraZoomFromWheel,
   MIN_FIRE_INTERVAL,
   applyUpgrade,
   arrowDamage,
@@ -74,6 +80,36 @@ test('적 충돌 반경은 이전의 1/3 이다', () => {
   assert.ok(Math.abs(slime.radius - 0.48 * ACTOR_SCALE) < 1e-6);
   assert.ok(boss.radius < slime.radius * 3);
   assert.equal(ACTOR_SCALE, 1 / 3);
+});
+
+test('PC 액터는 모바일의 2배이고 충돌 반경도 같이 커진다', () => {
+  assert.equal(PC_ACTOR_SCALE, ACTOR_SCALE * 2);
+  assert.equal(PC_ACTOR_SCALE, 2 / 3);
+  assert.equal(actorScaleFor(true), ACTOR_SCALE);
+  assert.equal(actorScaleFor(false), PC_ACTOR_SCALE);
+  const mobile = scaleKind('slime');
+  const pc = scaleKind('slime', 1, 1, actorScaleFor(false));
+  assert.ok(Math.abs(mobile.radius - 0.48 * ACTOR_SCALE) < 1e-6);
+  assert.ok(Math.abs(pc.radius - 0.48 * PC_ACTOR_SCALE) < 1e-6);
+  assert.ok(Math.abs(pc.radius - mobile.radius * 2) < 1e-6);
+});
+
+test('PC 카메라 줌은 기본 거리의 0.5배에서 2배까지다', () => {
+  assert.equal(CAMERA_ZOOM_MIN, 0.5);
+  assert.equal(CAMERA_ZOOM_MAX, 2);
+  assert.equal(cameraZoomFromWheel(1, 0), 1);
+  assert.ok(cameraZoomFromWheel(1, 100) > 1);
+  assert.ok(cameraZoomFromWheel(1, -100) < 1);
+  assert.ok(cameraZoomFromWheel(1, 100) <= CAMERA_ZOOM_MAX);
+  assert.ok(cameraZoomFromWheel(1, -100) >= CAMERA_ZOOM_MIN);
+  assert.equal(cameraZoomFromWheel(CAMERA_ZOOM_MIN, -4000), CAMERA_ZOOM_MIN);
+  assert.equal(cameraZoomFromWheel(CAMERA_ZOOM_MAX, 4000), CAMERA_ZOOM_MAX);
+  assert.equal(cameraDistanceScale(true, 0.5), 1);
+  assert.equal(cameraDistanceScale(true, 2), 1);
+  assert.equal(cameraDistanceScale(false, 0.5), 0.5);
+  assert.equal(cameraDistanceScale(false, 2), 2);
+  assert.equal(cameraDistanceScale(false, 9), 2);
+  assert.equal(cameraDistanceScale(false, 0.1), 0.5);
 });
 
 test('강화는 서로 다른 세 장이고 체력이 가득이면 치료를 빼 둔다', () => {

@@ -192,7 +192,7 @@ app.innerHTML = `
           <div id="archerBest">최고 0</div>
         </div>
         <div class="archer-tools">
-          <div class="archer-help" id="archerHelp">WASD 이동 · 마우스 조준 · 클릭 연사 · M 음소거 · Esc 종료</div>
+          <div class="archer-help" id="archerHelp">WASD 이동 · 마우스 조준 · 휠 줌 · 클릭 연사 · M 음소거 · Esc 종료</div>
           <button class="sound-btn archer-auto-btn" id="btnArcherAuto" type="button" aria-pressed="false" aria-label="자동 사격">자동 사격</button>
           <button class="sound-btn" id="btnArcherSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
           <button class="sound-btn archer-exit-btn" id="btnArcherGear" type="button">설정</button>
@@ -406,7 +406,7 @@ function syncTouchUi() {
   if (archerHelp) {
     archerHelp.textContent = touch
       ? '왼쪽 조이스틱으로 이동 · 가까운 적 자동 조준 · 자동 사격 · M 음소거'
-      : 'WASD·방향키 이동 · 마우스 조준 · 클릭 또는 자동 사격 · M 음소거 · Esc 종료';
+      : 'WASD·방향키 이동 · 마우스 조준 · 휠 줌 · 클릭 또는 자동 사격 · M 음소거 · Esc 종료';
   }
 }
 
