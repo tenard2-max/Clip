@@ -16,6 +16,7 @@ import {
   fireStats,
   grantDebugStacks,
   leechFraction,
+  mobPace,
   moveSpeed,
   overlapColorHex,
   pickUpgrades,
@@ -522,6 +523,7 @@ export class ArcherGame {
     for (const spawn of plan.spawns) {
       for (let i = 0; i < spawn.count; i += 1) {
         const profile = scaleKind(spawn.kind, spawn.hpMul, spawn.speedMul);
+        profile.speed = mobPace(moveSpeed(this.run), this.wave, profile.kind);
         const angle = (index / Math.max(1, total)) * Math.PI * 2 + this.wave * 0.65;
         index += 1;
         this.queue.push({
@@ -1508,37 +1510,40 @@ export class ArcherGame {
 
   async #loadCharacter(character, token) {
     if (!character?.file) {
+      this.hooks.onLoadFailed?.('캐릭터 파일이 없습니다. 허수아비로 대신하지 않습니다.');
       this.hooks.onLoading?.({ label: '' });
       return;
     }
     const abort = new AbortController();
     this._charAbort = abort;
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      if (token !== this._token) return;
-      timedOut = true;
+    let failed = false;
+    const fail = (message) => {
+      if (failed || token !== this._token || !this.active) return;
+      failed = true;
       abort.abort();
-      if (this.active && this.placeholder) {
-        this.hooks.onNotice?.('15초 안에 캐릭터가 오지 않아 간단한 모습으로 쏩니다.');
-        this.hooks.onLoading?.({ label: '' });
-      }
-    }, 15000);
+      this.hooks.onLoading?.({ label: '' });
+      this.hooks.onLoadFailed?.(message);
+    };
+    const timer = setTimeout(() => {
+      fail(`${character.name} 모델을 시간 안에 열지 못했습니다. 허수아비로 대신하지 않습니다.`);
+    }, 90000);
     this._loadTimer = timer;
     try {
       const gltf = await loadGltf(this.world.loader, characterUrl(character.file), {
         role: 'character',
         signal: abort.signal,
         onProgress: (progress) => {
-          if (timedOut || !this.active) return;
+          if (failed || !this.active) return;
           const pct = progress.total ? Math.min(99, Math.round((progress.loaded / progress.total) * 100)) : null;
           this.hooks.onLoading?.({
-            label: pct == null ? '캐릭터 받는 중…' : `캐릭터 받는 중… ${pct}%`,
+            label: pct == null ? `${character.name} 받는 중…` : `${character.name} 받는 중… ${pct}%`,
           });
         },
       });
       clearTimeout(timer);
-      if (token !== this._token || !this.active || timedOut) return;
+      if (token !== this._token || !this.active || failed) return;
       const model = cloneCharacter(gltf.scene);
+      model.name = `ArcherAvatar_${character.id}`;
       model.traverse((obj) => {
         if (obj.isMesh) {
           obj.castShadow = !this.mobile;
@@ -1559,19 +1564,19 @@ export class ArcherGame {
       this.anim = anim;
       this.fit = fit;
       this.placeholder = false;
+      this.loadedCharacterId = character.id;
       this.handBone = findSlotBone(model, 'weapon');
       this.#placeAvatar();
+      this.#placeBow();
       this.hooks.onLoading?.({ label: '' });
       if (!anim.hasLocomotion) {
-        this.hooks.onNotice?.('이 모델에는 걷기 애니가 없어 간단한 동작으로 대신합니다.');
+        this.hooks.onNotice?.(`${character.name}에는 걷기 애니가 없어 간단한 동작으로 대신합니다.`);
       }
     } catch (err) {
       clearTimeout(timer);
-      if (!this.active || err?.name === 'AbortError') return;
-      if (this.placeholder) {
-        this.hooks.onNotice?.(err?.message || '캐릭터를 열지 못했습니다. 간단한 모습으로 쏩니다.');
-      }
-      this.hooks.onLoading?.({ label: '' });
+      if (!this.active || token !== this._token || failed || err?.name === 'AbortError') return;
+      const detail = err?.message ? ` (${err.message})` : '';
+      fail(`${character.name} 모델을 불러오지 못했습니다. 허수아비로 대신하지 않습니다.${detail}`);
     }
   }
 
@@ -1798,6 +1803,8 @@ export class ArcherGame {
       offerKey: this.offerKey,
       touch: this.touchMode,
       stacks: stackHud(this.run),
+      mobSpeed: Math.round(mobPace(moveSpeed(this.run), this.wave, 'slime') * 10) / 10,
+      playerSpeed: Math.round(moveSpeed(this.run) * 10) / 10,
     });
   }
 

@@ -345,6 +345,13 @@ export class EquipController {
     }
   }
 
+  /** 진행 중인 대장간 로딩을 끊어, 활쟁이 쪽이 파일을 받을 수 있게 한다. */
+  cancelPending() {
+    this._token += 1;
+    this._abort?.abort();
+    this._abort = null;
+  }
+
   async setCharacter(character, hooks = {}) {
     this.#remember();
     const saved = { ...(this.loadouts.get(character.id) ?? emptyLoadout()) };

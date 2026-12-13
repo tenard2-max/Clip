@@ -1223,10 +1223,14 @@ body.is-touch .rpg-dialog {
   background: rgba(212, 180, 90, 0.16);
 }
 
-.archer-settings-note {
+.archer-lobby-error {
   margin: 0;
-  color: var(--muted);
-  font-size: 0.86rem;
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.archer-lobby-error[hidden] {
+  display: none !important;
 }
 
 .archer-setting {

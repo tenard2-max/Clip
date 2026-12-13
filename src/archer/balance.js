@@ -140,6 +140,18 @@ export function moveSpeed(run) {
   return 4.7 + 9.2 * (1 - Math.exp(-n * 0.12));
 }
 
+/**
+ * 일반 몹은 지금 플레이어 이동 속도보다 2 느리다.
+ * 30스테이지마다 1씩 따라붙는다. 31스테이지는 1 느리고, 61스테이지는 같다.
+ * 박쥐는 그 일정과 같고, 해골·우두머리는 조금만 더 느리다.
+ */
+export function mobPace(playerSpeed, wave, kind = 'slime') {
+  const bonus = Math.floor((Math.max(1, wave | 0) - 1) / 30);
+  const schedule = Math.max(0.35, Number(playerSpeed) - 2 + bonus);
+  const offset = kind === 'skeleton' ? -0.25 : kind === 'boss' ? -0.45 : 0;
+  return Math.max(0.35, schedule + offset);
+}
+
 function rankOf(run, id) {
   if (id === 'heal') return 0;
   return run[id] || 0;
@@ -303,7 +315,7 @@ export function scaleKind(kind, hpMul = 1, speedMul = 1) {
   return {
     kind: KIND[kind] ? kind : 'slime',
     hp: Math.max(1, Math.round(base.hp * hpMul)),
-    speed: base.speed * 3.4 * speedMul,
+    speed: base.speed,
     radius: base.radius * ACTOR_SCALE,
     damage: base.damage,
     score: base.score,

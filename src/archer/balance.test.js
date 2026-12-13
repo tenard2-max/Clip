@@ -11,6 +11,8 @@ import {
   currentText,
   fireStats,
   grantDebugStacks,
+  moveSpeed,
+  mobPace,
   nextText,
   arrowLifetime,
   arrowRange,
@@ -121,6 +123,16 @@ test('다중 사격 15발은 12발만 보이고 3발이 겹친다', () => {
   assert.match(nextText(stacked, 'multishot'), /12\+4 겹침/);
   assert.match(currentText(stacked, 'leech'), /피흡|%/);
   assert.match(nextText(stacked, 'range'), /사거리/);
+});
+
+test('몹은 플레이어보다 2 느리고 30스테이지마다 1 빠르다', () => {
+  const player = moveSpeed(createRun());
+  assert.ok(Math.abs(mobPace(player, 1, 'slime') - (player - 2)) < 1e-6);
+  assert.ok(mobPace(player, 1, 'bat') <= player - 2 + 1e-6);
+  assert.ok(mobPace(player, 1, 'boss') < mobPace(player, 1, 'slime'));
+  assert.ok(Math.abs(mobPace(player, 31, 'slime') - (player - 1)) < 1e-6);
+  assert.ok(Math.abs(mobPace(player, 61, 'slime') - player) < 1e-6);
+  assert.ok(mobPace(player, 91, 'slime') > player);
 });
 
 test('스테이지 체력 증가는 0.1 단위이고 기본은 +0.5다', () => {

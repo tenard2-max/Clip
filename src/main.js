@@ -19,6 +19,7 @@ import {
 import { EquipController } from './equip.js';
 import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBytes.js';
 import { ArcherGame } from './archer/game.js';
+import { createRun, mobPace, moveSpeed } from './archer/balance.js';
 import { clampHpStep, readArcherSettings, writeArcherSettings } from './archer/settings.js';
 import { RpgGame } from './rpg/game.js';
 import { RunnerGame } from './runnerGame.js';
@@ -183,6 +184,7 @@ app.innerHTML = `
         </div>
         <div class="archer-stats">
           <div id="archerWave">1 웨이브</div>
+          <div id="archerMob">몹 2.7</div>
           <div id="archerRemain">남은 적 0</div>
           <div id="archerScore">점수 0</div>
           <div id="archerBest">최고 0</div>
@@ -264,6 +266,7 @@ const archerLobbyMarkup = `
     <div class="modal-card" role="dialog" aria-labelledby="archerLobbyTitle">
       <h2 id="archerLobbyTitle">활쟁이</h2>
       <p>캐릭터를 고릅니다. 2MB 이하 모델은 대장간 미리보기도 바꿉니다. 고른 인물은 이 브라우저에 남습니다.</p>
+      <p id="archerLobbyError" class="archer-lobby-error" hidden></p>
       <div class="runner-pick-list" id="archerPickList"></div>
       <div class="modal-actions">
         <button class="action-btn" id="btnArcherLobbySettings" type="button">설정</button>
@@ -276,6 +279,7 @@ const archerLobbyMarkup = `
     <div class="modal-card" role="dialog" aria-labelledby="archerSettingsTitle">
       <h2 id="archerSettingsTitle">활쟁이 설정</h2>
       <p class="archer-settings-note">체력 증가는 다음 스테이지부터 적용됩니다. 배경 음악과 효과음은 바로 바뀝니다.</p>
+      <p class="archer-settings-note" id="archerMobPace">1스테이지 몹 속도는 플레이어보다 2 느립니다. 30스테이지마다 1 빨라집니다.</p>
       <label class="archer-setting" for="archerHpStep">
         <span>스테이지마다 몹 체력 <b id="archerHpStepLabel">+0.5</b></span>
         <span class="archer-setting-row">
@@ -330,6 +334,7 @@ const archerNotice = document.querySelector('#archerNotice');
 const archerHpLabel = document.querySelector('#archerHpLabel');
 const archerHpFill = document.querySelector('#archerHpFill');
 const archerWave = document.querySelector('#archerWave');
+const archerMob = document.querySelector('#archerMob');
 const archerRemain = document.querySelector('#archerRemain');
 const archerScore = document.querySelector('#archerScore');
 const archerBest = document.querySelector('#archerBest');
@@ -495,6 +500,18 @@ const archer = new ArcherGame(world, runner.audio, {
   onExit: () => leaveArcher(),
   onMute: () => syncSoundButton(),
   onCloseSettings: () => closeArcherSettings(),
+  onLoadFailed: (message) => {
+    leaveArcher();
+    const err = document.querySelector('#archerLobbyError');
+    if (err) {
+      err.hidden = false;
+      err.textContent = message;
+    }
+    setStatus(message, true);
+    renderArcherPick();
+    const lobby = document.querySelector('#archerLobby');
+    if (lobby) lobby.hidden = false;
+  },
   onLoading: (info) => {
     if (!info?.label) {
       archerLoading.hidden = true;
@@ -519,6 +536,7 @@ const archer = new ArcherGame(world, runner.audio, {
     archerHpLabel.textContent = `체력 ${info.hp}`;
     archerHpFill.style.width = `${info.hpPct}%`;
     archerWave.textContent = `${info.wave} 웨이브`;
+    if (archerMob) archerMob.textContent = `몹 ${info.mobSpeed}`;
     archerRemain.textContent = `남은 적 ${info.remain}`;
     archerScore.textContent = `점수 ${info.score}`;
     archerBest.textContent = `최고 ${info.best}`;
@@ -1073,6 +1091,8 @@ function leaveRpg() {
 async function enterArcher(characterId) {
   const character = getCharacter(characterId);
   if (!character || runnerMode || rpgMode) return;
+  const lobbyError = document.querySelector('#archerLobbyError');
+  if (lobbyError) lobbyError.hidden = true;
   runner.audio.primeFromGesture();
   busy = true;
   setStatus(`${character.name} 으로 활을 드는 중…`);
@@ -1095,6 +1115,7 @@ async function enterArcher(characterId) {
     archerMode = true;
     syncTouchUi();
     world.resize();
+    equip.cancelPending();
     await archer.start(character, equip.getLoadout(character.id));
     if (!archerMode || !archer.active) return;
     world.resize();
@@ -1152,6 +1173,14 @@ function paintArcherSettings() {
   archerBgmLabel.textContent = `${Math.round(settings.bgm * 100)}%`;
   archerSfx.value = String(Math.round(settings.sfx * 100));
   archerSfxLabel.textContent = `${Math.round(settings.sfx * 100)}%`;
+  const pace = document.querySelector('#archerMobPace');
+  if (pace) {
+    const player = archer?.active ? moveSpeed(archer.run) : moveSpeed(createRun());
+    const wave = archer?.active ? archer.wave : 1;
+    const slime = mobPace(player, wave, 'slime');
+    const gap = Math.round((player - slime) * 10) / 10;
+    pace.textContent = `${wave}스테이지 몹 속도 ${slime.toFixed(1)} (플레이어 ${player.toFixed(1)}보다 ${gap} 느림) · 30스테이지마다 +1`;
+  }
 }
 
 function renderArcherPick() {
@@ -1175,6 +1204,8 @@ function renderArcherPick() {
 
 function openArcherLobby() {
   if (busy || runnerMode || rpgMode || archerMode) return;
+  const err = document.querySelector('#archerLobbyError');
+  if (err && document.querySelector('#status')?.classList.contains('error') === false) err.hidden = true;
   renderArcherPick();
   archerLobby.hidden = false;
 }

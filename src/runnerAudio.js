@@ -2,6 +2,8 @@ import { publicAsset } from './catalog.js';
 import { readArcherSettings } from './archer/settings.js';
 
 const MUTE_KEY = 'armory-runner-muted';
+/** 활쟁이 효과음 슬라이더 100%가 이전 100%의 3배가 되게 한다. */
+const SFX_BASE = 0.42 * 3;
 const BGM_URL = () => publicAsset('audio/runner-bgm.mp3');
 
 function readMuted() {
@@ -76,8 +78,12 @@ export class RunnerAudio {
     return 0.42 * (this.bgmLevel ?? 1);
   }
 
+  #sfxGain() {
+    return SFX_BASE * (this.sfxLevel ?? 1);
+  }
+
   #applyMix() {
-    if (this.sfx) this.sfx.gain.value = 0.42 * (this.sfxLevel ?? 1);
+    if (this.sfx) this.sfx.gain.value = this.#sfxGain();
     if (this._wantBgm) this.#fadeTo(this.muted ? 0 : this.#bgmLoud(), 90);
   }
 
@@ -137,8 +143,15 @@ export class RunnerAudio {
       this.master.gain.value = this.muted ? 0 : 0.85;
       this.master.connect(this.ctx.destination);
       this.sfx = this.ctx.createGain();
-      this.sfx.gain.value = 0.42 * (this.sfxLevel ?? 1);
-      this.sfx.connect(this.master);
+      this.sfx.gain.value = this.#sfxGain();
+      this.sfxLimiter = this.ctx.createDynamicsCompressor();
+      this.sfxLimiter.threshold.value = -12;
+      this.sfxLimiter.knee.value = 8;
+      this.sfxLimiter.ratio.value = 16;
+      this.sfxLimiter.attack.value = 0.002;
+      this.sfxLimiter.release.value = 0.14;
+      this.sfx.connect(this.sfxLimiter);
+      this.sfxLimiter.connect(this.master);
     }
     if (this.ctx.state === 'suspended') {
       const resumed = this.ctx.resume();
@@ -160,7 +173,7 @@ export class RunnerAudio {
 
   #applyMute() {
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.85;
-    if (this.sfx) this.sfx.gain.value = 0.42 * (this.sfxLevel ?? 1);
+    if (this.sfx) this.sfx.gain.value = this.#sfxGain();
     if (this.muted) this.#fadeTo(0, 120);
     else if (this._wantBgm) this.#fadeTo(this.#bgmLoud(), 280);
   }
