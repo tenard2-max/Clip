@@ -25,3 +25,8 @@ dist-ssr
 temp_assets/
 *.glb.bak
 .DS_Store
+
+# Android debug packages (the project itself lives in android/)
+*.apk
+*.aab
+*.ap_

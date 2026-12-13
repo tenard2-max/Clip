@@ -21,6 +21,7 @@ import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBy
 import { ArcherGame } from './archer/game.js';
 import { RpgGame } from './rpg/game.js';
 import { RunnerGame } from './runnerGame.js';
+import { installAndroidBackButton } from './nativeShell.js';
 import { bindGpuGuards, createScene } from './scene.js';
 
 const SLOT_ORDER = ['helmet', 'chest', 'legs', 'shield', 'weapon'];
@@ -1201,6 +1202,23 @@ function animate() {
   else equip.update(delta);
   world.renderFrame();
 }
+
+installAndroidBackButton({
+  isModalOpen: () => (runnerModal && !runnerModal.hidden) || (rpgModal && !rpgModal.hidden),
+  inGame: () => runnerMode || rpgMode || archerMode,
+  closeModal: () => {
+    if (runnerModal && !runnerModal.hidden) closeRunnerPicker();
+    if (rpgModal && !rpgModal.hidden) closeRpgPicker();
+  },
+  leaveGame: () => {
+    if (archerMode) leaveArcher();
+    else if (rpgMode) leaveRpg();
+    else if (runnerMode) leaveRunner();
+  },
+});
+document.addEventListener('pointerdown', () => {
+  runner.audio.unlockFromGesture();
+}, { capture: true });
 
 refreshCharacterUi();
 renderSlots();

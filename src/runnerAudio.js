@@ -24,6 +24,13 @@ function writeMuted(muted) {
  * AudioContext.resume 와 audio.play 는 시작 탭 같은 사용자 제스처 안에서 호출한다.
  * iOS 무음 스위치는 덮어쓰지 않는다.
  */
+function isProbablyMp3(buffer) {
+  if (!buffer || buffer.byteLength < 3) return false;
+  const bytes = new Uint8Array(buffer, 0, 3);
+  if (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) return true;
+  return bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0;
+}
+
 export class RunnerAudio {
   constructor() {
     this.ctx = null;
@@ -34,8 +41,19 @@ export class RunnerAudio {
     this._wantBgm = false;
     this._fadeId = 0;
     this._noise = null;
+    this._blobUrl = null;
+    this._blobTask = null;
     this._onVis = () => this.#onVisibility();
     globalThis.document?.addEventListener('visibilitychange', this._onVis);
+    if (globalThis.document && typeof fetch === 'function') this.#warmBlob();
+  }
+
+  /**
+   * 탭으로 AudioContext만 연다. BGM은 켜지 않는다.
+   * Android WebView는 사용자 제스처 안에서 resume 해야 효과음이 난다.
+   */
+  unlockFromGesture() {
+    this.#ensureContext();
   }
 
   /** 제스처 안에서 컨텍스트를 열고, BGM play() 를 미리 걸어 둔다. */
@@ -43,9 +61,10 @@ export class RunnerAudio {
     this.#ensureContext();
     this.#ensureBgm();
     if (!this.bgm) return;
+    this.#attachPlayableSrc();
     this._wantBgm = true;
     const play = this.bgm.play();
-    if (play?.catch) play.catch(() => {});
+    if (play?.catch) play.catch(() => this.#useBlobSrc());
   }
 
   onRunStart() {
@@ -126,16 +145,74 @@ export class RunnerAudio {
     }
   }
 
+  #directBgmUrl() {
+    const url = BGM_URL();
+    const baseHref = globalThis.document?.baseURI;
+    if (!baseHref) return url;
+    try {
+      return new URL(url, baseHref).href;
+    } catch {
+      return url;
+    }
+  }
+
+  /**
+   * WebView 미디어 스택은 Range 요청을 잘못 처리하는 경우가 있다.
+   * fetch로 받은 mp3를 blob URL로 재생하면 그 경로를 타지 않는다.
+   */
+  #warmBlob() {
+    if (this._blobUrl || this._blobTask) return this._blobTask;
+    this._blobTask = (async () => {
+      const res = await fetch(this.#directBgmUrl());
+      if (!(res.ok || res.status === 0)) throw new Error(String(res.status));
+      const buf = await res.arrayBuffer();
+      if (!isProbablyMp3(buf)) throw new Error('mp3가 아닙니다');
+      const blob = new Blob([buf], { type: 'audio/mpeg' });
+      this._blobUrl = URL.createObjectURL(blob);
+      const playing = this.bgm && !this.bgm.paused && !this.bgm.error && this.bgm.currentTime > 0;
+      if (this._wantBgm && !playing) this.#useBlobSrc();
+      return this._blobUrl;
+    })().catch((err) => {
+      console.warn('[audio] BGM blob', err);
+      this._blobTask = null;
+      return null;
+    });
+    return this._blobTask;
+  }
+
+  #attachPlayableSrc() {
+    if (!this.bgm) return;
+    const next = this._blobUrl || this.#directBgmUrl();
+    const current = this.bgm.getAttribute('src') || '';
+    if (!current || (this._blobUrl && !current.startsWith('blob:'))) {
+      this.bgm.src = next;
+    }
+  }
+
+  #useBlobSrc() {
+    if (!this._blobUrl || !this.bgm) {
+      this.#warmBlob();
+      return;
+    }
+    if (!this.bgm.src.startsWith('blob:')) this.bgm.src = this._blobUrl;
+    if (!this._wantBgm || this.muted) return;
+    const play = this.bgm.play();
+    if (play?.catch) play.catch(() => {});
+  }
+
   #ensureBgm() {
     if (this.bgm || typeof Audio === 'undefined') return;
-    const audio = new Audio(BGM_URL());
+    const audio = new Audio();
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = 0;
+    audio.setAttribute('playsinline', '');
     audio.addEventListener('error', () => {
       console.warn('[audio] BGM을 열지 못했습니다');
+      this.#useBlobSrc();
     });
     this.bgm = audio;
+    this.#warmBlob();
   }
 
   #applyMute() {

@@ -188,7 +188,10 @@ export function createScene(canvas) {
       setTimeout(() => reject(new Error('HDRI timeout')), 8000);
     });
     try {
-      const hdr = await Promise.race([new HDRLoader().loadAsync(HDRI_URL), timeout]);
+      // FileLoader의 fetch 스트림 대신 XHR로 받는다. WebView에서 MIME·스트림이 끊겨도 파싱할 수 있다.
+      const buffer = await Promise.race([fetchBuffer(HDRI_URL), timeout]);
+      rejectIfHtml(buffer);
+      const hdr = new HDRLoader().createDataTexture(buffer);
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       scene.environment = hdr;
       scene.environmentIntensity = 0.675;
@@ -267,6 +270,7 @@ function downscaleSceneTextures(root) {
 /**
  * XMLHttpRequest를 쓴다.
  * WebKit에서 fetch body 스트림(getReader)이 GLB에서 끝나지 않아 캐릭터가 영영 안 뜬다.
+ * Android WebView의 https://localhost 는 성공인데 status 0을 주는 경우가 있어 그것도 받는다.
  */
 function fetchBuffer(url, { signal, onProgress } = {}) {
   return new Promise((resolve, reject) => {
@@ -280,19 +284,38 @@ function fetchBuffer(url, { signal, onProgress } = {}) {
       });
     };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress?.({ loaded: xhr.response.byteLength, total: xhr.response.byteLength });
-        resolve(xhr.response);
+      const buffer = xhr.response;
+      const httpOk = xhr.status >= 200 && xhr.status < 300;
+      const opaqueOk = xhr.status === 0 && buffer && buffer.byteLength > 0;
+      if ((httpOk || opaqueOk) && buffer && buffer.byteLength > 0) {
+        onProgress?.({ loaded: buffer.byteLength, total: buffer.byteLength });
+        resolve(buffer);
         return;
       }
-      reject(new Error(`모델을 받지 못했습니다 (${xhr.status})`));
+      reject(new Error(`파일을 받지 못했습니다 (${xhr.status || 'empty'})`));
     };
-    xhr.onerror = () => reject(new Error('모델을 받지 못했습니다'));
+    xhr.onerror = () => reject(new Error('파일을 받지 못했습니다'));
     xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
     const onAbort = () => xhr.abort();
     signal?.addEventListener('abort', onAbort, { once: true });
     xhr.send();
   });
+}
+
+function looksLikeHtml(buffer) {
+  if (!buffer || buffer.byteLength < 1) return false;
+  const head = new Uint8Array(buffer, 0, Math.min(64, buffer.byteLength));
+  let i = 0;
+  if (head.length >= 3 && head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf) i = 3;
+  while (i < head.length && (head[i] === 9 || head[i] === 10 || head[i] === 13 || head[i] === 32)) i += 1;
+  const text = String.fromCharCode(...head.subarray(i, Math.min(head.length, i + 14))).toLowerCase();
+  return text.startsWith('<!doctype') || text.startsWith('<html') || text.startsWith('<head');
+}
+
+function rejectIfHtml(buffer) {
+  if (looksLikeHtml(buffer)) {
+    throw new Error('바이너리 대신 HTML이 왔습니다. 경로를 확인하세요.');
+  }
 }
 
 function parseGltf(loader, buffer, url) {
@@ -311,6 +334,11 @@ export async function loadGltf(loader, url, options = {}) {
   });
   if (options.signal?.aborted) {
     throw new DOMException('aborted', 'AbortError');
+  }
+  rejectIfHtml(buffer);
+  if (/\.glb(?:$|\?)/i.test(url)) {
+    const magic = String.fromCharCode(...new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength)));
+    if (magic !== 'glTF') throw new Error('GLB 헤더가 아닙니다. 경로 또는 MIME을 확인하세요.');
   }
   const gltf = await parseGltf(loader, buffer, url);
   gltf.scene.traverse((obj) => {

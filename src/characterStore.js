@@ -12,7 +12,11 @@ export function loadHiddenIds() {
 }
 
 export function saveHiddenIds(ids) {
-  localStorage.setItem(HIDDEN_KEY, JSON.stringify([...new Set(ids)]));
+  try {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...new Set(ids)]));
+  } catch {
+    /* WebView 저장 공간 제한이나 사생활 모드 */
+  }
 }
 
 export function hideCharacter(id) {

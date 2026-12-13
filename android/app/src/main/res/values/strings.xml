@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Armory Forge</string>
+    <string name="title_activity_main">Armory Forge</string>
+    <string name="package_name">com.tenard2.armoryforge</string>
+    <string name="custom_url_scheme">com.tenard2.armoryforge</string>
+</resources>
