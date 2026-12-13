@@ -1209,16 +1209,29 @@ body.is-touch .rpg-dialog {
 }
 
 .archer-tools .sound-btn,
-.archer-exit-btn {
+.archer-exit-btn,
+.archer-auto-btn {
   pointer-events: auto;
 }
 
-.archer-exit-btn {
+.archer-exit-btn,
+.archer-auto-btn {
   width: auto;
   min-width: 64px;
+  min-height: 44px;
   padding: 0 0.7rem;
   font-family: var(--font-display);
   font-size: 0.85rem;
+}
+
+.archer-auto-btn {
+  min-width: 5.6rem;
+}
+
+.archer-auto-btn.is-on {
+  border-color: var(--gold);
+  background: rgba(212, 180, 90, 0.38);
+  color: #1a140c;
 }
 
 .runner-pick-btn.is-on {

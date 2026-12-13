@@ -118,8 +118,10 @@ export class RpgInput {
 
   #onKeyDown(event) {
     if (MOVE_BLOCK.has(event.code)) event.preventDefault();
-    if (event.repeat) return;
+    // 이동 중 키업이 한 번 빠지면 이후 이벤트는 repeat 만 온다.
+    // 그때 키를 다시 넣지 않으면 방향키가 손을 뗄 때까지 먹지 않는다.
     this.keys.add(event.code);
+    if (event.repeat) return;
     this.pressed.add(event.code);
     if (event.code === 'Space' || event.code === 'KeyJ') this.pressed.add('Attack');
     if (event.code === 'KeyE' || event.code === 'KeyF') this.pressed.add('Interact');

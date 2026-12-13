@@ -141,6 +141,7 @@ export class ArcherGame {
     this.aimZ = -4;
     this.hasAim = false;
     this.firing = false;
+    this.autoFire = false;
     this.touchMode = false;
     this.remain = 0;
   }
@@ -148,6 +149,13 @@ export class ArcherGame {
   exit() {
     if (!this.active) return;
     this.stop(true);
+  }
+
+  toggleAutoFire() {
+    this.autoFire = !this.autoFire;
+    if (!this.autoFire && !this.pointerDown && !this.touchMode) this.firing = false;
+    this.hooks.onAuto?.(this.autoFire);
+    return this.autoFire;
   }
 
   setHold(held) {
@@ -374,7 +382,7 @@ export class ArcherGame {
       this.input.lateUpdate();
       return;
     }
-    if (this.touchMode && this.phase === 'fight') {
+    if ((this.touchMode || this.autoFire) && this.phase === 'fight') {
       const target = this.#nearest();
       if (target) {
         this.aimX = target.x;
@@ -1681,7 +1689,7 @@ export class ArcherGame {
     const up = (event) => {
       if (!this.pointerDown) return;
       this.pointerDown = false;
-      if (!this.touchMode) this.firing = false;
+      if (!this.touchMode && !this.autoFire) this.firing = false;
       if (event) this.#aimFromEvent(event);
     };
     canvas?.addEventListener('pointerdown', down);

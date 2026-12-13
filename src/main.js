@@ -192,6 +192,7 @@ app.innerHTML = `
         </div>
         <div class="archer-tools">
           <div class="archer-help" id="archerHelp">WASD 이동 · 마우스 조준 · 클릭 연사 · M 음소거 · Esc 종료</div>
+          <button class="sound-btn archer-auto-btn" id="btnArcherAuto" type="button" aria-pressed="false" aria-label="자동 사격">자동 사격</button>
           <button class="sound-btn" id="btnArcherSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
           <button class="sound-btn archer-exit-btn" id="btnArcherGear" type="button">설정</button>
           <button class="sound-btn archer-exit-btn" id="btnArcherExit" type="button">나가기</button>
@@ -391,8 +392,8 @@ function syncTouchUi() {
   const archerHelp = document.querySelector('#archerHelp');
   if (archerHelp) {
     archerHelp.textContent = touch
-      ? '왼쪽 조이스틱으로 이동 · 가까운 적 자동 조준 · M 음소거'
-      : 'WASD 이동 · 마우스 조준 · 클릭 연사 · M 음소거 · Esc 종료';
+      ? '왼쪽 조이스틱으로 이동 · 가까운 적 자동 조준 · 자동 사격 · M 음소거'
+      : 'WASD·방향키 이동 · 마우스 조준 · 클릭 또는 자동 사격 · M 음소거 · Esc 종료';
   }
 }
 
@@ -500,6 +501,7 @@ const rpg = new RpgGame(world, runner.audio, {
 const archer = new ArcherGame(world, runner.audio, {
   onExit: () => leaveArcher(),
   onMute: () => syncSoundButton(),
+  onAuto: () => syncArcherAuto(),
   onCloseSettings: () => closeArcherSettings(),
   beforeCharacterParse: () => equip.releaseGpu(),
   onLoadFailed: (message) => {
@@ -636,6 +638,15 @@ function syncSoundButton() {
 }
 
 syncSoundButton();
+
+function syncArcherAuto() {
+  const btn = document.querySelector('#btnArcherAuto');
+  if (!btn) return;
+  const on = Boolean(archer.autoFire);
+  btn.classList.toggle('is-on', on);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.textContent = on ? '자동 켜짐' : '자동 사격';
+}
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
@@ -1321,6 +1332,11 @@ btnArcherSound.addEventListener('click', () => {
   runner.audio.primeFromGesture();
   runner.audio.toggle();
   syncSoundButton();
+});
+document.querySelector('#btnArcherAuto').addEventListener('click', () => {
+  runner.audio.play('button');
+  archer.toggleAutoFire();
+  syncArcherAuto();
 });
 archerChoices.addEventListener('click', (event) => {
   const btn = event.target.closest('[data-archer-upgrade]');
