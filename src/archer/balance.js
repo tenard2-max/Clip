@@ -18,6 +18,8 @@ export const UPGRADE_DEFS = [
   { id: 'maxhp', name: '튼튼한 몸', desc: '최대 체력이 오릅니다' },
   { id: 'speed', name: '가벼운 발', desc: '발걸음이 빨라집니다' },
   { id: 'damage', name: '강한 활', desc: '화살 피해가 오릅니다' },
+  { id: 'leech', name: '피흡 화살', desc: '가한 피해의 일부를 체력으로 되돌립니다' },
+  { id: 'range', name: '사거리 증가', desc: '화살이 더 멀리, 더 오래 날아갑니다' },
 ];
 
 const KIND = {
@@ -37,6 +39,8 @@ export function createRun() {
     burn: 0,
     speed: 0,
     damage: 0,
+    leech: 0,
+    range: 0,
     score: 0,
   };
 }
@@ -49,6 +53,8 @@ export function grantDebugStacks(run) {
   run.firerate = 5;
   run.damage = 2;
   run.speed = 1;
+  run.leech = 2;
+  run.range = 2;
   run.maxhp = 1;
   run.maxHp = 124;
   run.hp = 124;
@@ -96,6 +102,37 @@ export function fireStats(run) {
 
 export function arrowInterval(run) {
   return fireStats(run).interval;
+}
+
+/** 겹침 수에 따른 화살 색. 2초록 3파랑 4보라 5빨강 6 이상은 금색. */
+export function overlapColorHex(overlap) {
+  const n = overlap | 0;
+  if (n >= 6) return 0xf0c14a;
+  if (n === 5) return 0xff4b4b;
+  if (n === 4) return 0xb46bff;
+  if (n === 3) return 0x3aa0ff;
+  if (n === 2) return 0x3ddc6a;
+  return null;
+}
+
+/** 피해량 대비 회복 비율. 스택이 늘수록 100%에 가까워진다. */
+export function leechFraction(stacks) {
+  const n = Math.max(0, stacks | 0);
+  if (!n) return 0;
+  return 1 - Math.exp(-n * 0.055);
+}
+
+export const BASE_ARROW_LIFE = 1.7;
+export const RANGE_ARROW_SPEED = 20;
+const MAX_ARROW_LIFE = 8;
+
+export function arrowLifetime(stacks) {
+  const n = Math.max(0, stacks | 0);
+  return Math.min(MAX_ARROW_LIFE, BASE_ARROW_LIFE + n * 0.45);
+}
+
+export function arrowRange(stacks) {
+  return arrowLifetime(stacks) * RANGE_ARROW_SPEED;
 }
 
 export function moveSpeed(run) {
@@ -148,6 +185,12 @@ export function currentText(run, id) {
   if (id === 'maxhp') return `현재 x${stack} · 최대 체력 ${Math.round(run.maxHp)}`;
   if (id === 'speed') return `현재 x${stack} · 이동 ${round1(moveSpeed(run))}`;
   if (id === 'damage') return `현재 x${stack} · 화살 피해 ${Math.round(arrowDamage(run))}`;
+  if (id === 'leech') {
+    return stack ? `현재 x${stack} · 피해의 ${round1(leechFraction(stack) * 100)}% 회복` : '현재 피흡 없음';
+  }
+  if (id === 'range') {
+    return `현재 x${stack} · 사거리 ${Math.round(arrowRange(stack))}m`;
+  }
   return '';
 }
 
@@ -176,6 +219,12 @@ export function nextText(run, id) {
   if (id === 'maxhp') return `다음 x${next}: 최대 체력 +24`;
   if (id === 'speed') return `다음 x${next}: 이동 ${round1(moveSpeed({ ...run, speed: next }))}`;
   if (id === 'damage') return `다음 x${next}: 화살 피해 ${Math.round(arrowDamage({ ...run, damage: next }))}`;
+  if (id === 'leech') return `다음 x${next}: 피해의 ${round1(leechFraction(next) * 100)}% 회복`;
+  if (id === 'range') {
+    const meters = Math.round(arrowRange(next));
+    const capped = arrowLifetime(next) >= 8 ? ' (상한)' : '';
+    return `다음 x${next}: 사거리 ${meters}m${capped}`;
+  }
   return '';
 }
 
@@ -226,6 +275,8 @@ export function stackHud(run) {
     ['damage', '공격'],
     ['speed', '이속'],
     ['maxhp', '체력'],
+    ['leech', '피흡'],
+    ['range', '사거리'],
   ];
   const items = [];
   for (const [id, label] of rows) {
@@ -252,7 +303,7 @@ export function scaleKind(kind, hpMul = 1, speedMul = 1) {
   return {
     kind: KIND[kind] ? kind : 'slime',
     hp: Math.max(1, Math.round(base.hp * hpMul)),
-    speed: base.speed * speedMul,
+    speed: base.speed * 3.4 * speedMul,
     radius: base.radius * ACTOR_SCALE,
     damage: base.damage,
     score: base.score,
@@ -260,9 +311,10 @@ export function scaleKind(kind, hpMul = 1, speedMul = 1) {
 }
 
 /** 1웨이브는 느린 슬라임만. 5의 배수는 우두머리. */
-export function wavePlan(wave) {
+export function wavePlan(wave, hpStep = 0.5) {
   const w = Math.max(1, wave | 0);
-  const hpMul = 1 + (w - 1) * 0.13;
+  const step = Math.max(0, Number(hpStep) || 0);
+  const hpMul = 1 + (w - 1) * step;
   const speedMul = Math.min(1.48, 0.92 + (w - 1) * 0.04);
   if (w % 5 === 0) {
     return {

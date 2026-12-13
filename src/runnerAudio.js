@@ -1,4 +1,5 @@
 import { publicAsset } from './catalog.js';
+import { readArcherSettings } from './archer/settings.js';
 
 const MUTE_KEY = 'armory-runner-muted';
 const BGM_URL = () => publicAsset('audio/runner-bgm.mp3');
@@ -31,6 +32,9 @@ export class RunnerAudio {
     this.sfx = null;
     this.bgm = null;
     this.muted = readMuted();
+    const mix = readArcherSettings();
+    this.bgmLevel = mix.bgm;
+    this.sfxLevel = mix.sfx;
     this._wantBgm = false;
     this._fadeId = 0;
     this._noise = null;
@@ -57,8 +61,24 @@ export class RunnerAudio {
       const play = this.bgm.play();
       if (play?.catch) play.catch(() => {});
     }
-    this.#fadeTo(this.muted ? 0 : 0.42, 700);
+    this.#fadeTo(this.muted ? 0 : this.#bgmLoud(), 700);
     this.play('start');
+  }
+
+  /** 0–1. 재생 중이면 바로 반영한다. */
+  setMix({ bgm, sfx } = {}) {
+    if (bgm != null) this.bgmLevel = Math.min(1, Math.max(0, Number(bgm) || 0));
+    if (sfx != null) this.sfxLevel = Math.min(1, Math.max(0, Number(sfx) || 0));
+    this.#applyMix();
+  }
+
+  #bgmLoud() {
+    return 0.42 * (this.bgmLevel ?? 1);
+  }
+
+  #applyMix() {
+    if (this.sfx) this.sfx.gain.value = 0.42 * (this.sfxLevel ?? 1);
+    if (this._wantBgm) this.#fadeTo(this.muted ? 0 : this.#bgmLoud(), 90);
   }
 
   onRunStop() {
@@ -117,7 +137,7 @@ export class RunnerAudio {
       this.master.gain.value = this.muted ? 0 : 0.85;
       this.master.connect(this.ctx.destination);
       this.sfx = this.ctx.createGain();
-      this.sfx.gain.value = 0.42;
+      this.sfx.gain.value = 0.42 * (this.sfxLevel ?? 1);
       this.sfx.connect(this.master);
     }
     if (this.ctx.state === 'suspended') {
@@ -140,8 +160,9 @@ export class RunnerAudio {
 
   #applyMute() {
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.85;
+    if (this.sfx) this.sfx.gain.value = 0.42 * (this.sfxLevel ?? 1);
     if (this.muted) this.#fadeTo(0, 120);
-    else if (this._wantBgm) this.#fadeTo(0.42, 280);
+    else if (this._wantBgm) this.#fadeTo(this.#bgmLoud(), 280);
   }
 
   #fadeTo(target, ms, done) {

@@ -19,6 +19,7 @@ import {
 import { EquipController } from './equip.js';
 import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBytes.js';
 import { ArcherGame } from './archer/game.js';
+import { clampHpStep, readArcherSettings, writeArcherSettings } from './archer/settings.js';
 import { RpgGame } from './rpg/game.js';
 import { RunnerGame } from './runnerGame.js';
 import { bindGpuGuards, createScene } from './scene.js';
@@ -189,6 +190,7 @@ app.innerHTML = `
         <div class="archer-tools">
           <div class="archer-help" id="archerHelp">WASD 이동 · 마우스 조준 · 클릭 연사 · M 음소거 · Esc 종료</div>
           <button class="sound-btn" id="btnArcherSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
+          <button class="sound-btn archer-exit-btn" id="btnArcherGear" type="button">설정</button>
           <button class="sound-btn archer-exit-btn" id="btnArcherExit" type="button">나가기</button>
         </div>
       </div>
@@ -257,7 +259,46 @@ const armorList = document.querySelector('#armorList');
 const btnRestoreAll = document.querySelector('#btnRestoreAll');
 const runnerModal = document.querySelector('#runnerModal');
 document.body.appendChild(runnerModal);
-document.body.insertAdjacentHTML('beforeend', rpgModalMarkup);
+const archerLobbyMarkup = `
+  <div class="modal-backdrop" id="archerLobby" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="archerLobbyTitle">
+      <h2 id="archerLobbyTitle">활쟁이</h2>
+      <p>캐릭터를 고릅니다. 2MB 이하 모델은 대장간 미리보기도 바꿉니다. 고른 인물은 이 브라우저에 남습니다.</p>
+      <div class="runner-pick-list" id="archerPickList"></div>
+      <div class="modal-actions">
+        <button class="action-btn" id="btnArcherLobbySettings" type="button">설정</button>
+        <button class="action-btn primary" id="btnArcherStart" type="button">시작</button>
+        <button class="action-btn" id="btnArcherLobbyCancel" type="button">취소</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="archerSettings" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="archerSettingsTitle">
+      <h2 id="archerSettingsTitle">활쟁이 설정</h2>
+      <p class="archer-settings-note">체력 증가는 다음 스테이지부터 적용됩니다. 배경 음악과 효과음은 바로 바뀝니다.</p>
+      <label class="archer-setting" for="archerHpStep">
+        <span>스테이지마다 몹 체력 <b id="archerHpStepLabel">+0.5</b></span>
+        <span class="archer-setting-row">
+          <button class="action-btn" id="btnArcherHpMinus" type="button" aria-label="체력 증가 낮추기">−</button>
+          <input id="archerHpStep" type="range" min="0" max="10" step="0.1" value="0.5" />
+          <button class="action-btn" id="btnArcherHpPlus" type="button" aria-label="체력 증가 높이기">+</button>
+        </span>
+      </label>
+      <label class="archer-setting" for="archerBgm">
+        <span>배경 음악 <b id="archerBgmLabel">100%</b></span>
+        <input id="archerBgm" type="range" min="0" max="100" step="1" value="100" />
+      </label>
+      <label class="archer-setting" for="archerSfx">
+        <span>효과음 <b id="archerSfxLabel">100%</b></span>
+        <input id="archerSfx" type="range" min="0" max="100" step="1" value="100" />
+      </label>
+      <div class="modal-actions">
+        <button class="action-btn primary" id="btnArcherSettingsClose" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+`;
+document.body.insertAdjacentHTML('beforeend', rpgModalMarkup + archerLobbyMarkup);
 const rpgModal = document.querySelector('#rpgModal');
 const rpgPickList = document.querySelector('#rpgPickList');
 const rpgHud = document.querySelector('#rpgHud');
@@ -453,6 +494,7 @@ const rpg = new RpgGame(world, runner.audio, {
 const archer = new ArcherGame(world, runner.audio, {
   onExit: () => leaveArcher(),
   onMute: () => syncSoundButton(),
+  onCloseSettings: () => closeArcherSettings(),
   onLoading: (info) => {
     if (!info?.label) {
       archerLoading.hidden = true;
@@ -1091,13 +1133,135 @@ async function restartArcher() {
 
 document.querySelector('#btnRunner').addEventListener('click', () => openRunnerPicker());
 document.querySelector('#btnRpg').addEventListener('click', () => openRpgPicker());
-document.querySelector('#btnArcher').addEventListener('click', () => {
+const archerLobby = document.querySelector('#archerLobby');
+const archerPickList = document.querySelector('#archerPickList');
+const archerSettings = document.querySelector('#archerSettings');
+const archerHpStep = document.querySelector('#archerHpStep');
+const archerHpStepLabel = document.querySelector('#archerHpStepLabel');
+const archerBgm = document.querySelector('#archerBgm');
+const archerBgmLabel = document.querySelector('#archerBgmLabel');
+const archerSfx = document.querySelector('#archerSfx');
+const archerSfxLabel = document.querySelector('#archerSfxLabel');
+const PREVIEW_BYTES = 2 * 1024 * 1024;
+
+function paintArcherSettings() {
+  const settings = readArcherSettings();
+  archerHpStep.value = String(settings.hpStep);
+  archerHpStepLabel.textContent = `+${settings.hpStep.toFixed(1)}`;
+  archerBgm.value = String(Math.round(settings.bgm * 100));
+  archerBgmLabel.textContent = `${Math.round(settings.bgm * 100)}%`;
+  archerSfx.value = String(Math.round(settings.sfx * 100));
+  archerSfxLabel.textContent = `${Math.round(settings.sfx * 100)}%`;
+}
+
+function renderArcherPick() {
+  const settings = readArcherSettings();
+  const chosen = settings.characterId && getCharacter(settings.characterId) && !hiddenIds.includes(settings.characterId)
+    ? settings.characterId
+    : activeCharacterId;
+  const list = sortByWeight(filterCharacters({ hiddenIds }));
+  archerPickList.innerHTML = list
+    .map((c) => {
+      const size = modelSizeLabel(c.file);
+      return `
+    <button class="runner-pick-btn${c.id === chosen ? ' is-on' : ''}" data-archer-char="${c.id}" type="button">
+      ${c.name}
+      <small>${c.source}${size ? ` · ${size}` : ''}</small>
+    </button>`;
+    })
+    .join('');
+  archerPickList.dataset.chosen = chosen || '';
+}
+
+function openArcherLobby() {
   if (busy || runnerMode || rpgMode || archerMode) return;
-  if (!activeCharacterId) {
-    setStatus('먼저 인물을 골라 주세요', true);
+  renderArcherPick();
+  archerLobby.hidden = false;
+}
+
+function closeArcherLobby() {
+  archerLobby.hidden = true;
+}
+
+function openArcherSettings(fromGame) {
+  paintArcherSettings();
+  archerSettings.hidden = false;
+  archerSettings.dataset.fromGame = fromGame ? '1' : '';
+  if (fromGame && archer.active) archer.setHold(true);
+}
+
+function closeArcherSettings() {
+  if (!archerSettings || archerSettings.hidden) {
+    if (archer.active) archer.setHold(false);
     return;
   }
-  enterArcher(activeCharacterId);
+  archerSettings.hidden = true;
+  if (archerSettings.dataset.fromGame === '1') archer.setHold(false);
+  archerSettings.dataset.fromGame = '';
+}
+
+function commitHpStep(next) {
+  const hpStep = clampHpStep(next);
+  writeArcherSettings({ hpStep });
+  paintArcherSettings();
+}
+
+function commitMix() {
+  const bgm = Number(archerBgm.value) / 100;
+  const sfx = Number(archerSfx.value) / 100;
+  writeArcherSettings({ bgm, sfx });
+  paintArcherSettings();
+  runner.audio.setMix({ bgm, sfx });
+}
+
+document.querySelector('#btnArcher').addEventListener('click', () => openArcherLobby());
+document.querySelector('#btnArcherLobbyCancel').addEventListener('click', () => closeArcherLobby());
+document.querySelector('#btnArcherLobbySettings').addEventListener('click', () => openArcherSettings(false));
+document.querySelector('#btnArcherStart').addEventListener('click', () => {
+  const chosen = archerPickList.dataset.chosen || readArcherSettings().characterId || activeCharacterId;
+  if (!chosen || !getCharacter(chosen)) {
+    setStatus('활쟁이에 쓸 인물을 골라 주세요', true);
+    return;
+  }
+  writeArcherSettings({ characterId: chosen });
+  closeArcherLobby();
+  closeArcherSettings();
+  enterArcher(chosen);
+});
+archerPickList.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-archer-char]');
+  if (!btn) return;
+  const id = btn.dataset.archerChar;
+  writeArcherSettings({ characterId: id });
+  renderArcherPick();
+  const character = getCharacter(id);
+  const bytes = modelBytes(character?.file) ?? Number.MAX_SAFE_INTEGER;
+  if (bytes <= PREVIEW_BYTES) selectCharacter(id);
+});
+archerLobby.addEventListener('click', (event) => {
+  if (event.target === archerLobby) closeArcherLobby();
+});
+document.querySelector('#btnArcherGear').addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  openArcherSettings(true);
+});
+document.querySelector('#btnArcherSettingsClose').addEventListener('click', () => closeArcherSettings());
+archerSettings.addEventListener('click', (event) => {
+  if (event.target === archerSettings) closeArcherSettings();
+});
+document.querySelector('#btnArcherHpMinus').addEventListener('click', () => {
+  commitHpStep(readArcherSettings().hpStep - 0.1);
+});
+document.querySelector('#btnArcherHpPlus').addEventListener('click', () => {
+  commitHpStep(readArcherSettings().hpStep + 0.1);
+});
+archerHpStep.addEventListener('input', () => commitHpStep(archerHpStep.value));
+archerBgm.addEventListener('input', () => {
+  commitMix();
+});
+archerSfx.addEventListener('input', () => commitMix());
+archerSfx.addEventListener('change', () => {
+  if (archer.active) runner.audio.play('button');
 });
 document.querySelector('#btnArcherExit').addEventListener('click', () => {
   runner.audio.play('button');

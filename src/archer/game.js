@@ -9,19 +9,24 @@ import { accelerate, cameraRelativeWish, turnToward } from '../rpg/locomotion.js
 import {
   ACTOR_SCALE,
   applyUpgrade,
+  arrowLifetime,
+  arrowRange,
   burnProfile,
   createRun,
   fireStats,
   grantDebugStacks,
+  leechFraction,
   moveSpeed,
+  overlapColorHex,
   pickUpgrades,
   scaleKind,
   stackHud,
   volleyPlan,
   wavePlan,
 } from './balance.js';
+import { readArcherSettings } from './settings.js';
 
-const ARENA = 8.15;
+const ARENA = 8.15 * 4;
 const PLAYER_R = 0.42 * ACTOR_SCALE;
 const BEST_KEY = 'armory-archer-best';
 const ARROW_SPEED = 20;
@@ -144,6 +149,14 @@ export class ArcherGame {
     this.stop(true);
   }
 
+  setHold(held) {
+    this.hold = Boolean(held);
+    if (this.hold) {
+      this.firing = false;
+      this.pointerDown = false;
+    }
+  }
+
   chooseUpgrade(index) {
     if (this.phase !== 'upgrade' || !this.offer) return false;
     const pick = this.offer[index];
@@ -177,6 +190,7 @@ export class ArcherGame {
       remain: this.remain,
       arrows: (this.arrows || []).filter((arrow) => arrow.alive).length,
       arrowOverlaps: (this.arrows || []).filter((arrow) => arrow.alive).map((arrow) => arrow.overlap || 1),
+      arrowTints: (this.arrows || []).filter((arrow) => arrow.alive).map((arrow) => arrow.tint || 0),
       lastVolley: this.lastVolley,
       stacks: stackHud(this.run),
       actorScale: ACTOR_SCALE,
@@ -271,7 +285,7 @@ export class ArcherGame {
     this.#placeAvatar();
     this.#placeBow();
     this.world.controls.enabled = false;
-    this.world.camera.far = 80;
+    this.world.camera.far = 180;
     this.world.camera.updateProjectionMatrix();
     this.input.attach();
     this.#bindPointers();
@@ -349,7 +363,8 @@ export class ArcherGame {
     const dt = Math.min(0.12, Math.max(0, delta));
     if (this.input.wasPressed('Escape')) {
       this.input.lateUpdate();
-      this.exit();
+      if (this.hold) this.hooks.onCloseSettings?.();
+      else this.exit();
       return;
     }
     if (this.input.wasPressed('KeyM')) {
@@ -357,6 +372,13 @@ export class ArcherGame {
       this.hooks.onMute?.();
     }
     this.touchMode = document.body?.classList.contains('is-touch') || false;
+    if (this.hold) {
+      this.firing = false;
+      this.#updateCamera(dt);
+      this.#emit();
+      this.input.lateUpdate();
+      return;
+    }
     if (this.touchMode && this.phase === 'fight') {
       const target = this.#nearest();
       if (target) {
@@ -494,7 +516,7 @@ export class ArcherGame {
   }
 
   #queueWave() {
-    const plan = wavePlan(this.wave);
+    const plan = wavePlan(this.wave, readArcherSettings().hpStep);
     const total = plan.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
     let index = 0;
     for (const spawn of plan.spawns) {
@@ -521,7 +543,7 @@ export class ArcherGame {
   #spawnEnemy(profile) {
     const jitter = (Math.random() - 0.5) * 0.35;
     const angle = profile.angle + jitter;
-    const radius = ARENA - 0.45;
+    const radius = ARENA - 1.4;
     const enemy = this.#makeEnemy(profile);
     enemy.x = Math.cos(angle) * radius;
     enemy.z = Math.sin(angle) * radius;
@@ -669,12 +691,14 @@ export class ArcherGame {
   }
 
   #nearest() {
+    const limit = arrowRange(this.run?.range || 0);
+    const limitSq = limit * limit;
     let best = null;
     let bestD = Infinity;
     for (const enemy of this.enemies) {
       if (enemy.dead) continue;
       const dist = (enemy.x - this.position.x) ** 2 + (enemy.z - this.position.z) ** 2;
-      if (dist < bestD) {
+      if (dist < bestD && dist <= limitSq) {
         bestD = dist;
         best = enemy;
       }
@@ -849,7 +873,7 @@ export class ArcherGame {
     arrow.y = 1.05 * ACTOR_SCALE;
     arrow.vx = sin * ARROW_SPEED;
     arrow.vz = cos * ARROW_SPEED;
-    arrow.life = 1.35;
+    arrow.life = arrowLifetime(this.run?.range || 0);
     arrow.damage = damage;
     arrow.pierce = pierce;
     arrow.burn = burn;
@@ -899,6 +923,13 @@ export class ArcherGame {
       arrow.hit.add(enemy);
       this.hits += 1;
       enemy.hp -= arrow.damage;
+      const leech = arrow.damage * leechFraction(this.run?.leech || 0);
+      if (leech >= 0.5 && this.run.hp < this.run.maxHp) {
+        const before = this.run.hp;
+        this.run.hp = Math.min(this.run.maxHp, this.run.hp + leech);
+        const gained = Math.round(this.run.hp - before);
+        if (gained >= 1) this.#floater(`+${gained}`, this.position.x, 0.7, this.position.z, '#8ee6a8');
+      }
       enemy.flash = 0.12;
       const len = Math.hypot(arrow.vx, arrow.vz) || 1;
       const kick = (enemy.kind === 'boss' ? 1.6 : 2.4) * (arrow.overlap || 1);
@@ -1003,10 +1034,18 @@ export class ArcherGame {
         arrow = this.#createArrow();
       }
     }
-    const hot = overlap >= 2;
-    arrow.shaft.material = burning ? (hot ? this.hotFireMat : this.fireMat) : (hot ? this.hotShaftMat : this.shaftMat);
-    arrow.head.material = burning ? (hot ? this.hotFireMat : this.fireMat) : (hot ? this.hotHeadMat : this.headMat);
-    arrow.trail.material = burning ? (hot ? this.overlapFireTrail : this.fireTrail) : (hot ? this.overlapTrail : this.goldTrail);
+    const tint = overlap >= 2 ? Math.min(6, overlap) : 0;
+    const pack = tint ? this.overlapPacks?.[tint] : null;
+    if (pack) {
+      arrow.shaft.material = pack.shaft;
+      arrow.head.material = pack.head;
+      arrow.trail.material = pack.trail;
+    } else {
+      arrow.shaft.material = burning ? this.fireMat : this.shaftMat;
+      arrow.head.material = burning ? this.fireMat : this.headMat;
+      arrow.trail.material = burning ? this.fireTrail : this.goldTrail;
+    }
+    arrow.tint = tint;
     return arrow;
   }
 
@@ -1173,7 +1212,7 @@ export class ArcherGame {
     const floor = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 0.15, this.mobile ? 28 : 48), stone);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = !this.mobile;
-    const inner = new THREE.Mesh(new THREE.CircleGeometry(3.3, this.mobile ? 18 : 28), dirt);
+    const inner = new THREE.Mesh(new THREE.CircleGeometry(6.4, this.mobile ? 20 : 32), dirt);
     inner.rotation.x = -Math.PI / 2;
     inner.position.y = 0.012;
     const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA - 0.18, ARENA + 0.02, this.mobile ? 28 : 48), gold);
@@ -1183,7 +1222,7 @@ export class ArcherGame {
     const postGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.85, this.mobile ? 5 : 7);
     const capGeo = new THREE.SphereGeometry(0.1, 6, 5);
     this._geometries.push(floor.geometry, inner.geometry, ring.geometry, postGeo, capGeo);
-    const posts = this.mobile ? 8 : 12;
+    const posts = this.mobile ? 16 : 28;
     for (let i = 0; i < posts; i += 1) {
       const angle = (i / posts) * Math.PI * 2;
       const post = new THREE.Mesh(postGeo, stone);
@@ -1261,6 +1300,25 @@ export class ArcherGame {
       emissiveIntensity: 0.9,
       roughness: 0.4,
     });
+    this.overlapPacks = {};
+    for (const tier of [2, 3, 4, 5, 6]) {
+      const color = overlapColorHex(tier);
+      const shaft = new THREE.MeshStandardMaterial({
+        color,
+        emissive: color,
+        emissiveIntensity: 0.62,
+        roughness: 0.34,
+      });
+      const head = new THREE.MeshStandardMaterial({
+        color: 0xfff8e8,
+        emissive: color,
+        emissiveIntensity: 0.95,
+        roughness: 0.24,
+      });
+      const trail = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1 });
+      this.overlapPacks[tier] = { shaft, head, trail };
+      this._owned.push(shaft, head, trail);
+    }
     this.goldTrail = new THREE.LineBasicMaterial({ color: 0xf0d9a0, transparent: true, opacity: 0.85 });
     this.fireTrail = new THREE.LineBasicMaterial({ color: 0xff6a2a, transparent: true, opacity: 0.9 });
     this.overlapTrail = new THREE.LineBasicMaterial({ color: 0xfff6c2, transparent: true, opacity: 1 });
@@ -1712,7 +1770,7 @@ export class ArcherGame {
     let dz = hit.z - this.position.z;
     const dist = Math.hypot(dx, dz);
     if (dist < 0.35) return;
-    const max = 16;
+    const max = Math.max(16, arrowRange(this.run?.range || 0));
     if (dist > max) {
       dx = (dx / dist) * max;
       dz = (dz / dist) * max;
@@ -1751,7 +1809,7 @@ export class ArcherGame {
     this._forgeNear = camera.near;
     this._forgeFar = camera.far;
     this._fogObject = scene.fog;
-    scene.fog = new THREE.FogExp2(0x16121c, this.mobile ? 0.055 : 0.042);
+    scene.fog = new THREE.FogExp2(0x16121c, this.mobile ? 0.018 : 0.012);
     this._bg = scene.background;
     scene.background = new THREE.Color(0x16121c);
     this._key = scene.children.find((obj) => obj.isDirectionalLight && obj.shadow);
@@ -1769,11 +1827,11 @@ export class ArcherGame {
       };
       this._key.castShadow = !this.mobile;
       if (!this.mobile) {
-        shadow.left = -12;
-        shadow.right = 12;
-        shadow.top = 12;
-        shadow.bottom = -12;
-        shadow.far = 36;
+        shadow.left = -18;
+        shadow.right = 18;
+        shadow.top = 18;
+        shadow.bottom = -18;
+        shadow.far = 48;
         shadow.updateProjectionMatrix();
       }
     }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { clampHpStep } from './settings.js';
 import {
   ACTOR_SCALE,
   MIN_FIRE_INTERVAL,
@@ -11,6 +12,10 @@ import {
   fireStats,
   grantDebugStacks,
   nextText,
+  arrowLifetime,
+  arrowRange,
+  leechFraction,
+  overlapColorHex,
   pickUpgrades,
   scaleKind,
   stackHud,
@@ -114,4 +119,30 @@ test('다중 사격 15발은 12발만 보이고 3발이 겹친다', () => {
   assert.match(currentText(stacked, 'burn'), /x3/);
   assert.match(nextText(stacked, 'pierce'), /3명/);
   assert.match(nextText(stacked, 'multishot'), /12\+4 겹침/);
+  assert.match(currentText(stacked, 'leech'), /피흡|%/);
+  assert.match(nextText(stacked, 'range'), /사거리/);
+});
+
+test('스테이지 체력 증가는 0.1 단위이고 기본은 +0.5다', () => {
+  assert.equal(wavePlan(1).spawns[0].hpMul, 1);
+  assert.equal(wavePlan(3, 0.5).spawns[0].hpMul, 2);
+  assert.equal(wavePlan(3, 0.1).spawns[0].hpMul, 1.2);
+  assert.equal(wavePlan(6, 0).spawns[0].hpMul, 1);
+  assert.equal(clampHpStep(0.54), 0.5);
+  assert.equal(clampHpStep(-2), 0);
+  assert.equal(clampHpStep(40), 10);
+});
+
+test('피흡과 사거리는 스택마다 오르고, 겹친 화살 색이 바뀐다', () => {
+  assert.ok(leechFraction(2) > leechFraction(1));
+  assert.ok(leechFraction(40) < 1);
+  assert.ok(arrowRange(2) > arrowRange(0));
+  assert.equal(arrowLifetime(80), 8);
+  assert.equal(overlapColorHex(2), 0x3ddc6a);
+  assert.equal(overlapColorHex(3), 0x3aa0ff);
+  assert.equal(overlapColorHex(4), 0xb46bff);
+  assert.equal(overlapColorHex(5), 0xff4b4b);
+  assert.equal(overlapColorHex(6), 0xf0c14a);
+  assert.equal(overlapColorHex(9), overlapColorHex(6));
+  assert.equal(overlapColorHex(1), null);
 });
