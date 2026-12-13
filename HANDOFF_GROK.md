@@ -4,7 +4,7 @@
 
 ## 한 줄 요약
 
-Vite + vanilla JS + Three.js 판타지 **갑옷 갈아입히기** 앱. 방금 **3레인 달리기 게임** UI·로직을 로컬에 추가했고, **아직 GitHub에 push하지 않음**.
+Vite + vanilla JS + Three.js 판타지 **갑옷 갈아입히기** 앱. 달리기 게임은 `main`에 push됨. **고퀄 캐릭터 100선 선택 피커**는 `tools/character_picker/` (Streamlit).
 
 ## 지금 당장 할 일 (우선)
 
@@ -95,13 +95,21 @@ quaternius, quaternius_cdn, vuena, kaykit, jsdelivr_kaykit, vibeassets, meshy, a
 
 ## 추천 다음 개선 (선택)
 
-- [ ] 달리기 커밋 & push
+- [x] 달리기 커밋 & push
 - [ ] 점수/최고점수 localStorage
 - [ ] 장애물 메시를 상자 대신 로우폴리 프랍으로
 - [ ] 점프 중 전용 클립 / 착지 이펙트
 - [ ] 갑옷 장착 상태로 달리기(장착 복제) — 난이도 높음
 - [ ] README에 달리기 조작법 추가
 - [ ] 애니 없는 러너 후보를 목록에서 제외(로드 후 클립 검사 또는 화이트리스트)
+- [ ] 기존 저퀄 모델 일괄 정리 (피커로 고른 것만 유지)
+
+## 캐릭터 피커
+
+```bash
+py -3 tools/character_picker/build_candidates.py   # 100선 갱신
+streamlit run tools/character_picker/app.py        # 썸네일+[추가]
+```
 
 ## 실행
 

@@ -242,10 +242,67 @@ export const CHARACTERS = [
 
   // —— Hugging Face Rocketbox GLB 팩
   { id: 'hf_f10', name: 'HF 성인 여성 10', file: 'huggingface/female-adult-10.glb', style: 'realistic', sourceId: 'huggingface', source: 'Hugging Face', note: 'MIT · meshopt' },
+  { id: 'pick_stuffin3d_ninja_dark', name: 'Ninja Dark', file: 'stuffin3d/ninja-dark.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '피커 8.79MB' },
+  { id: 'pick_grab3d_female_soldier', name: 'Female Soldier', file: 'grab3d/female-soldier.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 29.58MB' },
+  { id: 'pick_grab3d_elf_toymaker', name: 'Elf Toymaker', file: 'grab3d/elf-toymaker.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 27.37MB' },
+  { id: 'pick_grab3d_christmas_elf', name: 'Christmas Elf', file: 'grab3d/christmas-elf.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 21.54MB' },
+  { id: 'pick_grab3d_krampus', name: 'Krampus', file: 'grab3d/krampus.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 32.54MB' },
+  { id: 'pick_grab3d_woman_in_sweater', name: 'Woman In Sweater', file: 'grab3d/woman-in-sweater.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 31.42MB' },
+  { id: 'pick_grab3d_santa_claus', name: 'Santa Claus', file: 'grab3d/santa-claus.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 25.45MB' },
+  { id: 'pick_grab3d_mummy', name: 'Mummy', file: 'grab3d/mummy.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 31.17MB' },
+  { id: 'pick_grab3d_astronaut_in_spacesuit', name: 'Astronaut In Spacesuit', file: 'grab3d/astronaut-in-spacesuit.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 27.03MB' },
+  { id: 'pick_grab3d_female_pilot', name: 'Female Pilot', file: 'grab3d/female-pilot.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 26.68MB' },
+  { id: 'pick_grab3d_female_mechanic', name: 'Female Mechanic', file: 'grab3d/female-mechanic.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 23.66MB' },
+  { id: 'pick_grab3d_teen_girl', name: 'Teen Girl', file: 'grab3d/teen-girl.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 23.55MB' },
+  { id: 'pick_grab3d_farmer_woman', name: 'Farmer Woman', file: 'grab3d/farmer-woman.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 22.82MB' },
+  { id: 'pick_grab3d_jungle_explorer', name: 'Jungle Explorer', file: 'grab3d/jungle-explorer.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 22.62MB' },
+  { id: 'pick_grab3d_steampunk_inventor', name: 'Steampunk Inventor', file: 'grab3d/steampunk-inventor.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 21.7MB' },
+  { id: 'pick_grab3d_mrs_claus', name: 'Mrs Claus', file: 'grab3d/mrs-claus.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 20.62MB' },
+  { id: 'pick_grab3d_teacher', name: 'Teacher', file: 'grab3d/teacher.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 19.89MB' },
+  { id: 'pick_grab3d_hoodie_teen', name: 'Hoodie Teen', file: 'grab3d/hoodie-teen.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 19.18MB' },
+  { id: 'pick_grab3d_female_athlete', name: 'Female Athlete', file: 'grab3d/female-athlete.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 15.63MB' },
+  { id: 'pick_grab3d_boxer', name: 'Boxer', file: 'grab3d/boxer.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 15.46MB' },
+  { id: 'pick_grab3d_chef_woman', name: 'Chef Woman', file: 'grab3d/chef-woman.glb', style: 'realistic', sourceId: 'grab3d', source: 'Grab3D', note: '피커 12.02MB' },
+  { id: 'pick_stuffin3d_samurai_armor_kabuto', name: 'Samurai Armor Kabuto', file: 'stuffin3d/samurai-armor-kabuto.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '피커 13.08MB' },
+  { id: 'pick_stuffin3d_druid_elf', name: 'Druid Elf', file: 'stuffin3d/druid-elf.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '피커 12.76MB' },
+  { id: 'pick_stuffin3d_sylvan_elf_rogue', name: 'Sylvan Elf Rogue', file: 'stuffin3d/sylvan-elf-rogue.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '피커 12.34MB' },
+  { id: 'pick_stuffin3d_elven_mage', name: 'Elven Mage', file: 'stuffin3d/elven-mage.glb', style: 'cinematic', sourceId: 'stuffin3d', source: 'Stuffin3D', note: '피커 10.78MB' },
+  { id: 'pick_mint_indian_maharaja_king', name: 'Indian Maharaja King', file: 'mint/indian-maharaja-king.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 3.01MB' },
+  { id: 'pick_mint_indian_maharani_queen', name: 'Indian Maharani Queen', file: 'mint/indian-maharani-queen.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.89MB' },
+  { id: 'pick_mint_female_samurai_warrior', name: 'Female Samurai Warrior', file: 'mint/female-samurai-warrior.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.7MB' },
+  { id: 'pick_mint_samurai_warrior_character', name: 'Samurai Warrior Character', file: 'mint/samurai-warrior-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.48MB' },
+  { id: 'pick_mint_robot_soldier', name: 'Robot Soldier', file: 'mint/robot-soldier.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.37MB' },
+  { id: 'pick_mint_female_soldier_in_camouflage', name: 'Female Soldier In Camouflage', file: 'mint/female-soldier-in-camouflage.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.3MB' },
+  { id: 'pick_mint_anime_mecha_girl', name: 'Anime Mecha Girl', file: 'mint/anime-mecha-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '피커 2.28MB' },
+  { id: 'pick_mint_anime_mecha_pilot_girl', name: 'Anime Mecha Pilot Girl', file: 'mint/anime-mecha-pilot-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '피커 2.26MB' },
+  { id: 'pick_mint_army_soldier_in_desert_camouflage', name: 'Army Soldier In Desert Camouflage', file: 'mint/army-soldier-in-desert-camouflage.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.2MB' },
+  { id: 'pick_mint_mermaid_character', name: 'Mermaid Character', file: 'mint/mermaid-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.17MB' },
+  { id: 'pick_mint_ancient_chinese_warrior', name: 'Ancient Chinese Warrior', file: 'mint/ancient-chinese-warrior.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.15MB' },
+  { id: 'pick_mint_cyber_samurai_character', name: 'Cyber Samurai Character', file: 'mint/cyber-samurai-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.09MB' },
+  { id: 'pick_mint_gothic_anime_girl', name: 'Gothic Anime Girl', file: 'mint/gothic-anime-girl.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '피커 2.07MB' },
+  { id: 'pick_mint_stylized_samurai_character', name: 'Stylized Samurai Character', file: 'mint/stylized-samurai-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.03MB' },
+  { id: 'pick_mint_dark_elf_warrior', name: 'Dark Elf Warrior', file: 'mint/dark-elf-warrior.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.03MB' },
+  { id: 'pick_mint_anubis_warrior_character', name: 'Anubis Warrior Character', file: 'mint/anubis-warrior-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.01MB' },
+  { id: 'pick_mint_singer_character', name: 'Singer Character', file: 'mint/singer-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 3.06MB' },
+  { id: 'pick_mint_scarecrow_character', name: 'Scarecrow Character', file: 'mint/scarecrow-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 3.0MB' },
+  { id: 'pick_mint_1920s_flapper_woman', name: '1920S Flapper Woman', file: 'mint/1920s-flapper-woman.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.77MB' },
+  { id: 'pick_mint_japanese_man_in_kimono', name: 'Japanese Man In Kimono', file: 'mint/japanese-man-in-kimono.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.6MB' },
+  { id: 'pick_mint_indonesian_woman_in_kebaya', name: 'Indonesian Woman In Kebaya', file: 'mint/indonesian-woman-in-kebaya.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.57MB' },
+  { id: 'pick_mint_merman_character', name: 'Merman Character', file: 'mint/merman-character.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.48MB' },
+  { id: 'pick_mint_japanese_geisha_character', name: 'Japanese Geisha Character', file: 'mint/japanese-geisha-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.43MB' },
+  { id: 'pick_mint_toddler_character', name: 'Toddler Character', file: 'mint/toddler-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.34MB' },
+  { id: 'pick_mint_cheerleader_character', name: 'Cheerleader Character', file: 'mint/cheerleader-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.31MB' },
+  { id: 'pick_mint_librarian_character', name: 'Librarian Character', file: 'mint/librarian-character.glb', style: 'cinematic', sourceId: 'mint', source: 'Mint', note: '피커 2.17MB' },
+  { id: 'pick_mint_korean_woman_in_casual_clothes', name: 'Korean Woman In Casual Clothes', file: 'mint/korean-woman-in-casual-clothes.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.12MB' },
+  { id: 'pick_mint_cartoon_arab_man_character', name: 'Cartoon Arab Man Character', file: 'mint/cartoon-arab-man-character.glb', style: 'chibi', sourceId: 'mint', source: 'Mint', note: '피커 2.11MB' },
+  { id: 'pick_mint_ottoman_sultan_character', name: 'Ottoman Sultan Character', file: 'mint/ottoman-sultan-character.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.1MB' },
+  { id: 'pick_mint_elderly_asian_woman', name: 'Elderly Asian Woman', file: 'mint/elderly-asian-woman.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.01MB' },
+  { id: 'pick_mint_female_knight_in_armor', name: 'Female Knight In Armor', file: 'mint/female-knight-in-armor.glb', style: 'realistic', sourceId: 'mint', source: 'Mint', note: '피커 2.02MB' },
 ];
 
 export const STYLE_FILTERS = [
   { id: 'all', label: '전체' },
+  { id: 'picker', label: '피커추가' },
   { id: 'chibi', label: '치비고퀄' },
   { id: 'realistic', label: '리얼' },
   { id: 'stylized', label: '로우폴리' },
@@ -351,7 +408,11 @@ export function filterCharacters({ style = 'all', sourceId = 'all', hiddenIds = 
   const hidden = new Set(hiddenIds);
   return CHARACTERS.filter((c) => {
     if (hidden.has(c.id)) return false;
-    if (style !== 'all' && c.style !== style) return false;
+    if (style === 'picker') {
+      if (!String(c.id).startsWith('pick_') && !String(c.note ?? '').startsWith('피커')) return false;
+    } else if (style !== 'all' && c.style !== style) {
+      return false;
+    }
     if (sourceId !== 'all' && c.sourceId !== sourceId) return false;
     return true;
   });

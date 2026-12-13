@@ -30,3 +30,7 @@ temp_assets/
 *.apk
 *.aab
 *.ap_
+
+__pycache__/
+*.pyc
+tools/character_picker/__pycache__/

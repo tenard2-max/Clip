@@ -400,9 +400,11 @@ syncTouchUi();
 window.matchMedia('(pointer: coarse)').addEventListener('change', syncTouchUi);
 
 let activeSlot = 'helmet';
-let activeStyle = 'all';
+let activeStyle = 'picker';
 let activeSource = 'all';
-let activeCharacterId = preferLightModels() ? 'q_elf' : 'g3d_elf';
+let activeCharacterId = preferLightModels()
+  ? 'pick_mint_stylized_samurai_character'
+  : 'pick_grab3d_female_soldier';
 let busy = false;
 let loadGen = 0;
 let hiddenIds = loadHiddenIds();
