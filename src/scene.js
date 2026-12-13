@@ -9,22 +9,31 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { publicAsset } from './catalog.js';
 import { enhanceMaterials } from './materials.js';
 
-const HDRI_URL = '/env/studio_small_08_1k.hdr';
+const HDRI_URL = publicAsset('env/studio_small_08_1k.hdr');
+
+/** 폰에서는 그림자 해상도와 후처리를 낮춘다. Meshopt 디코더는 모듈 안에 wasm이 들어 있어 base 경로와 무관하다. */
+function prefersMobileGpu() {
+  const coarse = window.matchMedia?.('(pointer: coarse)')?.matches;
+  const narrow = Math.min(window.innerWidth, window.innerHeight) <= 520;
+  return Boolean(coarse || narrow);
+}
 
 /**
  * Three.js 씬·카메라·조명·후처리·로더를 초기화한다.
  * 금속 갑옷용 스튜디오 IBL + 미세 블룸으로 반사 하이라이트를 살린다.
  */
 export function createScene(canvas) {
+  const mobile = prefersMobileGpu();
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !mobile,
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -50,23 +59,23 @@ export function createScene(canvas) {
     0.1,
     100,
   );
-  camera.position.set(2.35, 1.55, 3.25);
+  camera.position.set(0.35, 1.42, 3.55);
 
   const controls = new OrbitControls(camera, canvas);
-  controls.target.set(0, 1.0, 0);
+  controls.target.set(0, 1.05, 0);
   controls.enableDamping = true;
   controls.minDistance = 1.2;
   controls.maxDistance = 8;
   controls.maxPolarAngle = Math.PI * 0.49;
 
   // IBL이 주 조명, 디렉셔널은 하이라이트·그림자용으로만 (발산 강도 50% 축소)
-  const hemi = new THREE.HemisphereLight(0xfff0dd, 0x1a1524, 0.14);
+  const hemi = new THREE.HemisphereLight(0xfff0dd, 0x2a2438, 0.38);
   scene.add(hemi);
 
-  const key = new THREE.DirectionalLight(0xffe2c4, 0.775);
+  const key = new THREE.DirectionalLight(0xffe2c4, 1.05);
   key.position.set(3.8, 6.2, 2.8);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(mobile ? 512 : 2048, mobile ? 512 : 2048);
   key.shadow.bias = -0.00025;
   key.shadow.normalBias = 0.03;
   key.shadow.camera.near = 0.5;
@@ -114,21 +123,22 @@ export function createScene(canvas) {
   ring.position.y = 0.01;
   scene.add(ring);
 
-  // 후처리: 금속 스펙큘러에 미세 블룸 + SMAA
+  // 데스크톱은 미세 블룸 + SMAA. 폰은 후처리를 끄고 바로 그린다.
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  const bloom = new UnrealBloomPass(
-    new THREE.Vector2(canvas.clientWidth, canvas.clientHeight),
-    0.12,
-    0.5,
-    0.9,
-  );
-  composer.addPass(bloom);
-
-  const smaa = new SMAAPass();
-  composer.addPass(smaa);
+  let bloom = null;
+  if (!mobile) {
+    bloom = new UnrealBloomPass(
+      new THREE.Vector2(canvas.clientWidth, canvas.clientHeight),
+      0.12,
+      0.5,
+      0.9,
+    );
+    composer.addPass(bloom);
+    composer.addPass(new SMAAPass());
+  }
   composer.addPass(new OutputPass());
 
   const loader = new GLTFLoader();
@@ -141,16 +151,24 @@ export function createScene(canvas) {
     if (width === 0 || height === 0) return;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     composer.setSize(width, height);
-    bloom.setSize(width, height);
+    bloom?.setSize(width, height);
   }
 
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => {
+    window.setTimeout(resize, 60);
+  });
+  window.visualViewport?.addEventListener('resize', resize);
 
   function renderFrame() {
-    controls.update();
-    composer.render();
+    // 달리기는 카메라를 직접 옮긴다. 켜진 오빗 컨트롤의 update 가
+    // 그 위치를 다시 덮어 바깥 레인이 화면 밖으로 밀린다.
+    if (controls.enabled) controls.update();
+    if (mobile) renderer.render(scene, camera);
+    else composer.render();
   }
 
   /**
@@ -159,8 +177,11 @@ export function createScene(canvas) {
    * (fromEquirectangular 후 pmrem.dispose() 하면 env 텍스처가 같이 죽는다)
    */
   async function ready() {
+    const timeout = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('HDRI timeout')), 8000);
+    });
     try {
-      const hdr = await new HDRLoader().loadAsync(HDRI_URL);
+      const hdr = await Promise.race([new HDRLoader().loadAsync(HDRI_URL), timeout]);
       hdr.mapping = THREE.EquirectangularReflectionMapping;
       scene.environment = hdr;
       scene.environmentIntensity = 0.675;
@@ -184,15 +205,114 @@ export function createScene(canvas) {
   };
 }
 
-/** GLB를 로드해 그림자·PBR 보강을 적용한다. */
+/**
+ * 그래픽 컨텍스트가 죽으면 화면 안내를 띄울 수 있게 알린다.
+ * Three가 복구를 시도하도록 lost 이벤트는 preventDefault 한다.
+ */
+export function bindGpuGuards(canvas, hooks) {
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    hooks.onLost?.();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    hooks.onRestored?.();
+  });
+}
+
+function downscaleImage(image, maxSize) {
+  const width = image.width || image.videoWidth || 0;
+  const height = image.height || image.videoHeight || 0;
+  if (!width || !height) return null;
+  if (width <= maxSize && height <= maxSize) return null;
+  const scale = maxSize / Math.max(width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d', { alpha: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+/** 폰 GPU 메모리를 넘기지 않도록 큰 텍스처만 줄인다. 다운로드 크기는 변하지 않는다. */
+function downscaleSceneTextures(root) {
+  const seen = new Set();
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (const mat of mats) {
+      for (const key of Object.keys(mat)) {
+        const value = mat[key];
+        // 버텍스 컬러만 있는 재질은 텍스처가 없어 여기까지 오지 않는다.
+        if (!value?.isTexture || seen.has(value) || !value.image) continue;
+        seen.add(value);
+        const big = Math.max(value.image.width || 0, value.image.height || 0);
+        const cap = big > 2048 ? 512 : 1024;
+        const next = downscaleImage(value.image, cap);
+        if (!next) continue;
+        value.image = next;
+        value.needsUpdate = true;
+      }
+    }
+  });
+}
+
+/**
+ * XMLHttpRequest를 쓴다.
+ * WebKit에서 fetch body 스트림(getReader)이 GLB에서 끝나지 않아 캐릭터가 영영 안 뜬다.
+ */
+function fetchBuffer(url, { signal, onProgress } = {}) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', url);
+    xhr.responseType = 'arraybuffer';
+    xhr.onprogress = (event) => {
+      onProgress?.({
+        loaded: event.loaded,
+        total: event.lengthComputable ? event.total : 0,
+      });
+    };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.({ loaded: xhr.response.byteLength, total: xhr.response.byteLength });
+        resolve(xhr.response);
+        return;
+      }
+      reject(new Error(`모델을 받지 못했습니다 (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error('모델을 받지 못했습니다'));
+    xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.send();
+  });
+}
+
+function parseGltf(loader, buffer, url) {
+  const slash = url.lastIndexOf('/');
+  const resourcePath = slash >= 0 ? url.slice(0, slash + 1) : '';
+  return new Promise((resolve, reject) => {
+    loader.parse(buffer, resourcePath, resolve, reject);
+  });
+}
+
+/** GLB를 로드해 그림자·PBR 보강을 적용한다. signal 로 이전 요청을 취소할 수 있다. */
 export async function loadGltf(loader, url, options = {}) {
-  const gltf = await loader.loadAsync(url);
+  const buffer = await fetchBuffer(url, {
+    signal: options.signal,
+    onProgress: options.onProgress,
+  });
+  if (options.signal?.aborted) {
+    throw new DOMException('aborted', 'AbortError');
+  }
+  const gltf = await parseGltf(loader, buffer, url);
   gltf.scene.traverse((obj) => {
     if (obj.isMesh) {
       obj.castShadow = true;
       obj.receiveShadow = true;
     }
   });
+  if (prefersMobileGpu()) downscaleSceneTextures(gltf.scene);
   enhanceMaterials(gltf.scene, { role: options.role ?? 'prop' });
   return gltf;
 }

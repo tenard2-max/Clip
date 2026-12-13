@@ -254,7 +254,11 @@ export const STYLE_FILTERS = [
   { id: 'sample', label: '샘플' },
 ];
 
-/** 슬롯별 장착 본 후보와 목표 크기(캐릭터 키 비율) — 리얼 8등신 기준 */
+/**
+ * 슬롯 표시 이름과 기본 크기 비율.
+ * 본 이름 매칭은 src/fit.js 가 담당한다. 여기 적힌 bones 는 예전 후보 목록으로,
+ * 로더가 공백·점을 지운 뒤의 이름(`Bip01_L_Hand`, `FistL`)까지 포괄하지 못했다.
+ */
 export const SLOT_CONFIG = {
   helmet: {
     label: '투구',
@@ -300,29 +304,32 @@ export const ARMOR = [
   { id: 'gauntlet', name: '건틀릿', slot: 'legs', file: 'legs/gauntlet.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'kite_shield', name: '카이트 실드', slot: 'shield', file: 'shield/kite_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'round_shield', name: '라운드 실드', slot: 'shield', file: 'shield/round_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'heater_shield', name: '히터 실드', slot: 'shield', file: 'shield/heater_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'heater_shield', name: '타워 실드', slot: 'shield', file: 'shield/tower_shield.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'buckler', name: '버클러', slot: 'shield', file: 'shield/buckler.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'longsword', name: '롱소드', slot: 'weapon', file: 'weapon/longsword.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'broadsword', name: '브로드소드', slot: 'weapon', file: 'weapon/broadsword.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'claymore', name: '클레이모어', slot: 'weapon', file: 'weapon/claymore.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'longsword', name: '롱소드', slot: 'weapon', file: 'weapon/longsword_stylized.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'broadsword', name: '숏소드', slot: 'weapon', file: 'weapon/short_sword.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'claymore', name: '플레일', slot: 'weapon', file: 'weapon/flail.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'rapier', name: '레이피어', slot: 'weapon', file: 'weapon/rapier.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'scimitar', name: '시미터', slot: 'weapon', file: 'weapon/scimitar.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'scimitar', name: '마체테', slot: 'weapon', file: 'weapon/machete.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'katana', name: '카타나', slot: 'weapon', file: 'weapon/katana.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'axe', name: '전투 도끼', slot: 'weapon', file: 'weapon/axe.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'battleaxe', name: '배틀액스', slot: 'weapon', file: 'weapon/battleaxe.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'mace', name: '메이스', slot: 'weapon', file: 'weapon/mace.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'warhammer', name: '워해머', slot: 'weapon', file: 'weapon/warhammer.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'spear', name: '창', slot: 'weapon', file: 'weapon/spear.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'halberd', name: '할버드', slot: 'weapon', file: 'weapon/halberd.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'axe', name: '핸드 액스', slot: 'weapon', file: 'weapon/hand_axe.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'battleaxe', name: '배틀액스', slot: 'weapon', file: 'weapon/battle_axe_stylized.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'mace', name: '메이스', slot: 'weapon', file: 'weapon/mace_stylized.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'warhammer', name: '워해머', slot: 'weapon', file: 'weapon/war_hammer.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'spear', name: '창', slot: 'weapon', file: 'weapon/spear_stylized.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'halberd', name: '할버드', slot: 'weapon', file: 'weapon/halberd_stylized.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'pike', name: '파이크', slot: 'weapon', file: 'weapon/pike.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'dagger', name: '단검', slot: 'weapon', file: 'weapon/dagger.glb', mode: 'attach', source: 'Grab3D CC0' },
-  { id: 'knife', name: '나이프', slot: 'weapon', file: 'weapon/knife.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'knife', name: '투척 나이프', slot: 'weapon', file: 'weapon/throwing_knife.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'staff', name: '스태프', slot: 'weapon', file: 'weapon/staff.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'wizard_staff', name: '마법사 지팡이', slot: 'weapon', file: 'weapon/wizard_staff.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'bow', name: '활', slot: 'weapon', file: 'weapon/bow.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'longbow', name: '롱보우', slot: 'weapon', file: 'weapon/longbow.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'crossbow', name: '석궁', slot: 'weapon', file: 'weapon/crossbow.glb', mode: 'attach', source: 'Grab3D CC0' },
   { id: 'quiver', name: '화살통', slot: 'weapon', file: 'weapon/quiver.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'club', name: '클럽', slot: 'weapon', file: 'weapon/club.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'scythe', name: '사이드', slot: 'weapon', file: 'weapon/scythe.glb', mode: 'attach', source: 'Grab3D CC0' },
+  { id: 'trident', name: '트라이던트', slot: 'weapon', file: 'weapon/trident.glb', mode: 'attach', source: 'Grab3D CC0' },
 ];
 
 export const ARMOR_TARGET_COUNT = 50;
@@ -354,12 +361,18 @@ export function getCharacter(id) {
   return CHARACTERS.find((c) => c.id === id) ?? null;
 }
 
+/** Vite base가 `./` 여도, 하위 경로에 올려도 public 파일이 맞게 열린다. */
+export function publicAsset(path) {
+  const base = import.meta.env?.BASE_URL ?? './';
+  return `${base}${String(path).replace(/^\//, '')}`;
+}
+
 export function characterUrl(file) {
-  return `/models/characters/${file}`;
+  return publicAsset(`models/characters/${file}`);
 }
 
 export function armorUrl(file) {
-  return `/models/armor/${file}`;
+  return publicAsset(`models/armor/${file}`);
 }
 
 export function sourcesWithCharacters() {

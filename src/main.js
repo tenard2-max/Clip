@@ -17,8 +17,9 @@ import {
   restoreAllCharacters,
 } from './characterStore.js';
 import { EquipController } from './equip.js';
+import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBytes.js';
 import { RunnerGame } from './runnerGame.js';
-import { createScene } from './scene.js';
+import { bindGpuGuards, createScene } from './scene.js';
 
 const SLOT_ORDER = ['helmet', 'chest', 'legs', 'shield', 'weapon'];
 const HIDDEN_KEY_COUNT = () => loadHiddenIds().length;
@@ -26,6 +27,7 @@ const HIDDEN_KEY_COUNT = () => loadHiddenIds().length;
 const app = document.querySelector('#app');
 app.innerHTML = `
   <aside class="panel">
+    <div class="panel-scroll">
     <div>
       <h1 class="brand">Armory Forge</h1>
       <p class="subtitle" id="subtitle">인물 로딩…</p>
@@ -49,6 +51,7 @@ app.innerHTML = `
     </section>
 
     <p class="status" id="status">준비 중…</p>
+    </div>
     <div class="actions">
       <button class="action-btn primary" id="btnRunner" type="button">달리기 게임</button>
       <button class="action-btn" id="btnUnequip" type="button">슬롯 해제</button>
@@ -58,18 +61,43 @@ app.innerHTML = `
 
   <div class="viewport-wrap">
     <canvas id="viewport"></canvas>
+    <div class="load-banner" id="loadBanner" hidden>
+      <div class="load-banner-card">
+        <p id="loadBannerText">불러오는 중…</p>
+        <div class="load-bar" aria-hidden="true"><div id="loadBarFill"></div></div>
+      </div>
+    </div>
+    <div class="gpu-banner" id="gpuBanner" hidden>
+      <p id="gpuBannerText">그래픽이 끊겼습니다.</p>
+      <button class="action-btn primary" id="btnGpuReload" type="button">새로고침</button>
+    </div>
     <div class="hud" id="forgeHud">
       <div>드래그: 회전 · 스크롤: 줌</div>
       <div class="progress" id="progressLabel">${ARMOR.length} / ${ARMOR_TARGET_COUNT} 갑옷</div>
     </div>
     <div class="runner-hud" id="runnerHud" hidden>
+      <div class="runner-loading" id="runnerLoading" hidden>
+        <p id="runnerLoadingText">트랙 준비됨 · 캐릭터 받는 중…</p>
+        <div class="load-bar" aria-hidden="true"><div id="runnerLoadFill"></div></div>
+      </div>
+      <p class="runner-notice" id="runnerNotice" hidden></p>
       <div class="runner-hud-top">
         <div class="runner-stat" id="runnerScore">점수 0</div>
-        <div class="runner-help">←→ 레인 · Space 점프 · Esc 종료</div>
+        <div class="runner-hud-tools">
+          <div class="runner-help">←→ 레인 · Space 점프 · M 음소거 · Esc 종료</div>
+          <button class="sound-btn" id="btnRunnerSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
+        </div>
       </div>
+      <p class="runner-go" id="runnerGo" hidden>GO!</p>
       <div class="runner-hud-bottom">
         <div class="runner-stat" id="runnerDist">거리 0m</div>
         <div class="runner-stat" id="runnerSpeed">속도 0</div>
+      </div>
+      <div class="touch-controls" id="touchControls">
+        <button class="touch-btn" id="btnLaneLeft" type="button" aria-label="왼쪽 레인">◀</button>
+        <button class="touch-btn touch-btn-jump" id="btnJump" type="button">점프</button>
+        <button class="touch-btn" id="btnLaneRight" type="button" aria-label="오른쪽 레인">▶</button>
+        <button class="touch-btn touch-btn-exit" id="btnRunnerPause" type="button">종료</button>
       </div>
       <div class="runner-overlay" id="runnerOverlay" hidden>
         <div class="runner-overlay-card">
@@ -113,12 +141,46 @@ const runnerDist = document.querySelector('#runnerDist');
 const runnerSpeed = document.querySelector('#runnerSpeed');
 const runnerOverlay = document.querySelector('#runnerOverlay');
 const runnerOverText = document.querySelector('#runnerOverText');
+const runnerHelp = document.querySelector('.runner-help');
+const loadBanner = document.querySelector('#loadBanner');
+const loadBannerText = document.querySelector('#loadBannerText');
+const loadBarFill = document.querySelector('#loadBarFill');
+const gpuBanner = document.querySelector('#gpuBanner');
+const gpuBannerText = document.querySelector('#gpuBannerText');
+const runnerLoading = document.querySelector('#runnerLoading');
+const runnerLoadingText = document.querySelector('#runnerLoadingText');
+const runnerLoadFill = document.querySelector('#runnerLoadFill');
+const runnerNotice = document.querySelector('#runnerNotice');
+const runnerGo = document.querySelector('#runnerGo');
+const btnRunnerSound = document.querySelector('#btnRunnerSound');
+
+function isTouchUi() {
+  return window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+}
+
+function preferLightModels() {
+  return isTouchUi() || Math.min(window.innerWidth, window.innerHeight) <= 520;
+}
+
+function syncTouchUi() {
+  const touch = isTouchUi();
+  document.body.classList.toggle('is-touch', touch);
+  if (runnerHelp) {
+    runnerHelp.textContent = touch
+      ? '스와이프 레인 · 탭/위로 점프'
+      : '←→ 레인 · Space 점프 · M 음소거 · Esc 종료';
+  }
+}
+
+syncTouchUi();
+window.matchMedia('(pointer: coarse)').addEventListener('change', syncTouchUi);
 
 let activeSlot = 'helmet';
 let activeStyle = 'all';
 let activeSource = 'all';
-let activeCharacterId = 'g3d_elf';
+let activeCharacterId = preferLightModels() ? 'q_elf' : 'g3d_elf';
 let busy = false;
+let loadGen = 0;
 let hiddenIds = loadHiddenIds();
 let runnerMode = false;
 let runnerCharacterId = null;
@@ -128,6 +190,30 @@ const equip = new EquipController(world.scene, world.loader);
 const runner = new RunnerGame(world, {
   onExit: () => leaveRunner(),
   onRestart: () => restartRunner(),
+  onLoading: (info) => {
+    if (!info?.label) {
+      runnerLoading.hidden = true;
+      return;
+    }
+    runnerLoading.hidden = false;
+    runnerLoadingText.textContent = info.label;
+    const ratio = info.total ? Math.min(1, info.loaded / info.total) : null;
+    runnerLoadFill.style.width = ratio == null ? '28%' : `${Math.round(ratio * 100)}%`;
+  },
+  onNotice: (text) => {
+    runnerNotice.hidden = !text;
+    runnerNotice.textContent = text || '';
+    if (text) setStatus(text, true);
+  },
+  onHint: (text) => {
+    runnerGo.hidden = false;
+    runnerGo.textContent = text || 'GO!';
+    clearTimeout(runnerGo._timer);
+    runnerGo._timer = setTimeout(() => {
+      runnerGo.hidden = true;
+    }, 1600);
+  },
+  onMute: () => syncSoundButton(),
   onHud: (info) => {
     runnerScore.textContent = `점수 ${info.score}`;
     runnerDist.textContent = `거리 ${info.distance}m`;
@@ -141,6 +227,15 @@ const runner = new RunnerGame(world, {
   },
 });
 window.__armory = { world, equip, runner };
+
+function syncSoundButton() {
+  const muted = runner.audio.muted;
+  btnRunnerSound.textContent = muted ? '🔇' : '🔊';
+  btnRunnerSound.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
+  btnRunnerSound.setAttribute('aria-pressed', muted ? 'true' : 'false');
+}
+
+syncSoundButton();
 
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
@@ -189,11 +284,12 @@ function renderSourceTabs() {
 }
 
 function renderCharacters() {
-  const list = filterCharacters({
+  let list = filterCharacters({
     style: activeStyle,
     sourceId: activeSource,
     hiddenIds,
   });
+  if (preferLightModels()) list = sortByWeight(list);
 
   if (list.length === 0) {
     charGrid.innerHTML = `<p class="empty-list">표시할 인물이 없습니다.${
@@ -208,7 +304,7 @@ function renderCharacters() {
     <div class="char-card ${c.id === activeCharacterId ? 'active' : ''}" data-id="${c.id}">
       <button class="char-btn" data-id="${c.id}" type="button">
         ${c.name}
-        <small>${c.source} · ${c.note ?? ''}</small>
+        <small>${c.source}${c.note ? ` · ${c.note}` : ''}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small>
       </button>
       <button class="char-delete" data-delete="${c.id}" type="button" title="삭제 후보로 지정" aria-label="${c.name} 삭제">×</button>
     </div>`,
@@ -268,7 +364,7 @@ async function withBusy(label, fn) {
   setStatus(label);
   try {
     await fn();
-    setStatus('완료');
+    setStatus(equip.fitNote ? `완료 · ${equip.fitNote}` : '완료');
   } catch (err) {
     console.error(err);
     setStatus(err?.message ?? '오류가 발생했습니다', true);
@@ -280,14 +376,47 @@ async function withBusy(label, fn) {
   }
 }
 
+function showLoad(text, ratio) {
+  loadBanner.hidden = false;
+  loadBannerText.textContent = text;
+  loadBarFill.style.width = ratio == null ? '32%' : `${Math.round(Math.min(1, ratio) * 100)}%`;
+}
+
 async function selectCharacter(id) {
   const character = getCharacter(id);
-  if (!character) return;
-  if (hiddenIds.includes(id)) return;
+  if (!character || hiddenIds.includes(id)) return;
+  const gen = ++loadGen;
   activeCharacterId = id;
-  await withBusy(`${character.name} 불러오는 중…`, async () => {
-    await equip.setCharacter(character);
+  charGrid.querySelectorAll('.char-card').forEach((card) => {
+    card.classList.toggle('active', card.dataset.id === id);
   });
+  const heavy = (modelBytes(character.file) ?? 0) >= HEAVY_BYTES;
+  const hint = heavy ? ' · 큰 파일이라 느린 망에서는 오래 걸립니다' : '';
+  setStatus(`${character.name} 불러오는 중…${hint}`);
+  showLoad(`${character.name} 불러오는 중…${hint}`, null);
+  try {
+    const model = await equip.setCharacter(character, {
+      onProgress: ({ loaded, total }) => {
+        if (gen !== loadGen) return;
+        const ratio = total ? loaded / total : null;
+        const pct = ratio == null ? '' : ` ${Math.round(ratio * 100)}%`;
+        showLoad(`${character.name}${pct}`, ratio);
+        setStatus(`${character.name} 불러오는 중…${pct}${hint}`);
+      },
+    });
+    if (gen !== loadGen) return;
+    if (!model) return;
+    setStatus(equip.fitNote ? `완료 · ${equip.fitNote}` : `${character.name} 준비됨`);
+  } catch (err) {
+    if (gen !== loadGen) return;
+    console.error(err);
+    setStatus(err?.message ?? '캐릭터를 불러오지 못했습니다', true);
+  } finally {
+    if (gen === loadGen) loadBanner.hidden = true;
+    refreshCharacterUi();
+    renderSlots();
+    renderArmorList();
+  }
 }
 
 async function selectArmor(id) {
@@ -332,16 +461,41 @@ sourceTabs.addEventListener('click', (e) => {
   refreshCharacterUi();
 });
 
-charGrid.addEventListener('click', (e) => {
+let charTap = null;
+let charTapAt = 0;
+charGrid.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('[data-delete]')) return;
+  const btn = e.target.closest('.char-btn[data-id]');
+  if (!btn) return;
+  charTap = { id: btn.dataset.id, x: e.clientX, y: e.clientY, pid: e.pointerId };
+});
+charGrid.addEventListener('pointerup', (e) => {
   const del = e.target.closest('[data-delete]');
   if (del) {
     e.preventDefault();
-    e.stopPropagation();
+    charTap = null;
+    markDeleted(del.dataset.delete);
+    return;
+  }
+  if (!charTap || e.pointerId !== charTap.pid) return;
+  const dx = e.clientX - charTap.x;
+  const dy = e.clientY - charTap.y;
+  const id = charTap.id;
+  charTap = null;
+  if (dx * dx + dy * dy > 24 * 24) return;
+  charTapAt = performance.now();
+  selectCharacter(id);
+});
+charGrid.addEventListener('click', (e) => {
+  if (performance.now() - charTapAt < 700) return;
+  const del = e.target.closest('[data-delete]');
+  if (del) {
+    e.preventDefault();
     markDeleted(del.dataset.delete);
     return;
   }
   const btn = e.target.closest('.char-btn[data-id]');
-  if (!btn || busy) return;
+  if (!btn) return;
   selectCharacter(btn.dataset.id);
 });
 
@@ -381,7 +535,7 @@ btnRestoreAll.addEventListener('click', () => {
 
 function openRunnerPicker() {
   if (busy || runnerMode) return;
-  const list = runnableCharacters(hiddenIds);
+  const list = sortByWeight(runnableCharacters(hiddenIds));
   if (list.length === 0) {
     setStatus('달리기 가능한 캐릭터가 없습니다', true);
     return;
@@ -391,7 +545,7 @@ function openRunnerPicker() {
       (c) => `
     <button class="runner-pick-btn" data-run-id="${c.id}" type="button">
       ${c.name}
-      <small>${c.source} · ${c.note ?? '애니'}</small>
+      <small>${c.source}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small>
     </button>`,
     )
     .join('');
@@ -405,6 +559,7 @@ function closeRunnerPicker() {
 async function enterRunner(characterId) {
   const character = getCharacter(characterId);
   if (!character) return;
+  runner.audio.primeFromGesture();
   closeRunnerPicker();
   busy = true;
   setStatus(`${character.name} 으로 달리기 준비…`);
@@ -415,10 +570,17 @@ async function enterRunner(characterId) {
     forgeHud.hidden = true;
     runnerHud.hidden = false;
     runnerOverlay.hidden = true;
+    runnerNotice.hidden = true;
+    runnerLoading.hidden = false;
+    runnerLoadingText.textContent = '트랙을 띄우는 중…';
+    runnerLoadFill.style.width = '12%';
     document.body.classList.add('runner-mode');
     runnerMode = true;
+    syncTouchUi();
+    world.resize();
     await runner.start(character);
-    setStatus('달리기 중 · Esc 종료');
+    world.resize();
+    setStatus(isTouchUi() ? '달리기 중 · 종료 버튼으로 나감' : '달리기 중 · Esc 종료');
   } catch (err) {
     console.error(err);
     setStatus(err?.message ?? '달리기 시작 실패', true);
@@ -429,14 +591,18 @@ async function enterRunner(characterId) {
 }
 
 function leaveRunner() {
+  runner.audio.onRunStop();
   if (runner.active) runner.stop(false);
   runnerMode = false;
   document.body.classList.remove('runner-mode');
   runnerHud.hidden = true;
   runnerOverlay.hidden = true;
+  runnerLoading.hidden = true;
+  runnerNotice.hidden = true;
   forgeHud.hidden = false;
   if (equip.root) equip.root.visible = true;
   world.controls.enabled = true;
+  world.resize();
   setStatus('대장간 모드');
 }
 
@@ -448,8 +614,27 @@ async function restartRunner() {
 
 document.querySelector('#btnRunner').addEventListener('click', () => openRunnerPicker());
 document.querySelector('#btnRunnerCancel').addEventListener('click', () => closeRunnerPicker());
-document.querySelector('#btnRunnerExit').addEventListener('click', () => leaveRunner());
-document.querySelector('#btnRunnerRetry').addEventListener('click', () => restartRunner());
+document.querySelector('#btnRunnerExit').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRunner();
+});
+document.querySelector('#btnRunnerRetry').addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.play('button');
+  restartRunner();
+});
+document.querySelector('#btnLaneLeft').addEventListener('click', () => runner.shiftLane(-1));
+document.querySelector('#btnLaneRight').addEventListener('click', () => runner.shiftLane(1));
+document.querySelector('#btnJump').addEventListener('click', () => runner.jump());
+document.querySelector('#btnRunnerPause').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRunner();
+});
+btnRunnerSound.addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.toggle();
+  syncSoundButton();
+});
 
 runnerPickList.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-run-id]');
@@ -473,13 +658,23 @@ refreshCharacterUi();
 renderSlots();
 renderArmorList();
 world.resize();
+bindGpuGuards(canvas, {
+  onLost: () => {
+    gpuBanner.hidden = false;
+    gpuBannerText.textContent = '그래픽 메모리가 부족해 화면이 끊겼습니다. 가벼운 캐릭터를 고르거나 새로고침하세요.';
+  },
+  onRestored: () => {
+    gpuBannerText.textContent = '그래픽이 다시 연결되었습니다. 화면이 비어 있으면 새로고침하세요.';
+    world.resize();
+  },
+});
+document.querySelector('#btnGpuReload').addEventListener('click', () => location.reload());
 animate();
 
-world.ready().then(() => {
-  const stillThere = getCharacter(activeCharacterId) && !hiddenIds.includes(activeCharacterId);
-  if (stillThere) selectCharacter(activeCharacterId);
-  else {
-    const first = filterCharacters({ hiddenIds })[0];
-    if (first) selectCharacter(first.id);
-  }
-});
+world.ready();
+const stillThere = getCharacter(activeCharacterId) && !hiddenIds.includes(activeCharacterId);
+if (stillThere) selectCharacter(activeCharacterId);
+else {
+  const first = preferLightModels() ? sortByWeight(filterCharacters({ hiddenIds }))[0] : filterCharacters({ hiddenIds })[0];
+  if (first) selectCharacter(first.id);
+}
