@@ -193,6 +193,7 @@ app.innerHTML = `
         </div>
       </div>
       <p class="archer-banner" id="archerBanner">1 웨이브</p>
+      <div class="archer-stacks" id="archerStacks"></div>
       <div class="archer-touch" id="archerTouch">
         <div class="archer-joy" id="archerJoy" role="application" aria-label="이동 조이스틱">
           <div class="archer-joy-knob" id="archerJoyKnob"></div>
@@ -294,6 +295,7 @@ const archerBest = document.querySelector('#archerBest');
 const archerBanner = document.querySelector('#archerBanner');
 const archerUpgrade = document.querySelector('#archerUpgrade');
 const archerChoices = document.querySelector('#archerChoices');
+const archerStacks = document.querySelector('#archerStacks');
 const archerOver = document.querySelector('#archerOver');
 const archerOverText = document.querySelector('#archerOverText');
 const btnArcherSound = document.querySelector('#btnArcherSound');
@@ -364,6 +366,7 @@ let rpgCharacterId = null;
 let archerMode = false;
 let archerCharacterId = null;
 let archerOfferKey = -1;
+let archerStackKey = '';
 let rpgDialogueKey = -1;
 
 const world = createScene(canvas);
@@ -490,8 +493,22 @@ const archer = new ArcherGame(world, runner.audio, {
           (item, index) => `
         <button class="archer-choice" type="button" data-archer-upgrade="${index}">
           <strong>${item.name}</strong>
-          <small>${item.desc}</small>
+          <small>${item.currentText || item.desc}</small>
+          <small>${item.nextText || ''}</small>
         </button>`,
+        )
+        .join('');
+    }
+    const stackKey = (info.stacks || []).map((item) => `${item.id}:${item.count}`).join('|');
+    if (stackKey !== archerStackKey) {
+      archerStackKey = stackKey;
+      archerStacks.innerHTML = (info.stacks || [])
+        .map(
+          (item) => `
+        <div class="archer-stack" data-stack="${item.id}">
+          <b>${item.label} x${item.count}${item.detail ? ` ${item.detail}` : ''}</b>
+          <div class="archer-stack-bar" aria-hidden="true"><span style="width:${Math.round(item.gauge * 100)}%"></span></div>
+        </div>`,
         )
         .join('');
     }
@@ -1030,6 +1047,8 @@ async function enterArcher(characterId) {
     archerLoadingText.textContent = '경기장을 띄우는 중…';
     archerLoadFill.style.width = '12%';
     archerOfferKey = -1;
+    archerStackKey = '';
+    archerStacks.innerHTML = '';
     document.body.classList.add('archer-mode');
     archerMode = true;
     syncTouchUi();

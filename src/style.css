@@ -1215,6 +1215,48 @@ body.is-touch .rpg-dialog {
   font-size: 0.85rem;
 }
 
+.archer-stacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin-top: 0.4rem;
+  max-width: min(100%, 34rem);
+  align-self: flex-start;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.archer-stack {
+  min-width: 4.4rem;
+  max-width: 11rem;
+  padding: 0.16rem 0.42rem 0.22rem;
+  border-radius: 8px;
+  background: rgba(12, 10, 16, 0.66);
+  border: 1px solid rgba(212, 180, 90, 0.38);
+}
+
+.archer-stack b {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--gold-soft);
+  line-height: 1.25;
+}
+
+.archer-stack-bar {
+  height: 4px;
+  margin-top: 0.16rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.archer-stack-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c9854a, #f0d58a);
+}
+
 .archer-banner {
   align-self: center;
   margin: 0.55rem 0 0;
@@ -1367,6 +1409,10 @@ body.is-touch .archer-touch {
 
   .archer-stats {
     font-size: 0.8rem;
+  }
+
+  .archer-stacks {
+    max-width: calc(100% - 8.5rem);
   }
 
   .archer-joy {
