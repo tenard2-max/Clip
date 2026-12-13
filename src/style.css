@@ -295,7 +295,7 @@ body {
 
 .actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 0.45rem;
   flex: none;
   position: static;
@@ -307,9 +307,9 @@ body {
 .action-btn {
   flex: 1;
   border-radius: 10px;
-  padding: 0.65rem 0.4rem;
+  padding: 0.65rem 0.35rem;
   min-height: 44px;
-  font-size: 0.92rem;
+  font-size: 0.82rem;
   background: rgba(122, 78, 45, 0.55);
   color: var(--gold-soft);
   border-color: rgba(212, 180, 90, 0.35);
@@ -439,13 +439,15 @@ body {
 }
 
 body.runner-mode .panel,
-body.rpg-mode .panel {
+body.rpg-mode .panel,
+  body.archer-mode .panel {
   pointer-events: none;
   opacity: 0.35;
 }
 
 body.runner-mode,
-body.rpg-mode {
+body.rpg-mode,
+body.archer-mode {
   touch-action: none;
   overscroll-behavior: none;
 }
@@ -724,18 +726,21 @@ body.is-touch .touch-controls {
   }
 
   body.runner-mode #app,
-  body.rpg-mode #app {
+  body.rpg-mode #app,
+  body.archer-mode #app {
     display: block;
     height: 100dvh;
   }
 
   body.runner-mode .panel,
-  body.rpg-mode .panel {
+  body.rpg-mode .panel,
+  body.archer-mode .panel {
     display: none;
   }
 
   body.runner-mode .viewport-wrap,
-  body.rpg-mode .viewport-wrap {
+  body.rpg-mode .viewport-wrap,
+  body.archer-mode .viewport-wrap {
     height: 100dvh;
     width: 100%;
   }
@@ -761,17 +766,20 @@ body.is-touch .touch-controls {
   }
 
   body.runner-mode #app,
-  body.rpg-mode #app {
+  body.rpg-mode #app,
+  body.archer-mode #app {
     display: block;
   }
 
   body.runner-mode .panel,
-  body.rpg-mode .panel {
+  body.rpg-mode .panel,
+  body.archer-mode .panel {
     display: none;
   }
 
   body.runner-mode .viewport-wrap,
-  body.rpg-mode .viewport-wrap {
+  body.rpg-mode .viewport-wrap,
+  body.archer-mode .viewport-wrap {
     width: 100%;
     height: 100dvh;
   }
@@ -1101,5 +1109,372 @@ body.is-touch .rpg-dialog {
 
   .rpg-touch-right {
     flex-direction: row;
+  }
+}
+
+.archer-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  padding:
+    max(0.75rem, env(safe-area-inset-top))
+    max(0.85rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom))
+    max(0.85rem, env(safe-area-inset-left));
+}
+
+.archer-hud[hidden] {
+  display: none !important;
+}
+
+.archer-loading,
+.archer-notice {
+  margin: 0 0 0.4rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(12, 10, 16, 0.72);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.archer-loading[hidden],
+.archer-notice[hidden] {
+  display: none !important;
+}
+
+.archer-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.45rem 0.6rem;
+  align-items: flex-start;
+}
+
+.archer-hp-wrap {
+  min-width: 9.5rem;
+}
+
+.archer-hp-label,
+.archer-stats div,
+.archer-help,
+.archer-touch-note p {
+  font-size: 0.86rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}
+
+.archer-hp-track {
+  margin-top: 0.25rem;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(12, 10, 16, 0.65);
+  overflow: hidden;
+  border: 1px solid rgba(212, 180, 90, 0.35);
+}
+
+.archer-hp-track div {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #b85c5c, #e2c56a);
+}
+
+.archer-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  align-items: flex-start;
+  min-width: 7.2rem;
+  flex: 0 0 auto;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+  background: rgba(12, 10, 16, 0.45);
+}
+
+.archer-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  pointer-events: none;
+}
+
+.archer-help {
+  color: var(--muted);
+  max-width: 16rem;
+  text-align: right;
+}
+
+.archer-tools .sound-btn,
+.archer-exit-btn {
+  pointer-events: auto;
+}
+
+.archer-exit-btn {
+  width: auto;
+  min-width: 64px;
+  padding: 0 0.7rem;
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+}
+
+.runner-pick-btn.is-on {
+  border-color: var(--gold);
+  background: rgba(212, 180, 90, 0.16);
+}
+
+.archer-lobby-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.88rem;
+}
+
+.archer-lobby-error[hidden] {
+  display: none !important;
+}
+
+.archer-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.archer-setting b {
+  color: var(--gold-soft);
+  font-weight: 600;
+}
+
+.archer-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.archer-setting-row .action-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.archer-setting input[type='range'] {
+  width: 100%;
+  accent-color: #d4b45a;
+}
+
+.archer-stacks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  margin-top: 0.4rem;
+  max-width: min(100%, 34rem);
+  align-self: flex-start;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.archer-stack {
+  min-width: 4.4rem;
+  max-width: 11rem;
+  padding: 0.16rem 0.42rem 0.22rem;
+  border-radius: 8px;
+  background: rgba(12, 10, 16, 0.66);
+  border: 1px solid rgba(212, 180, 90, 0.38);
+}
+
+.archer-stack b {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--gold-soft);
+  line-height: 1.25;
+}
+
+.archer-stack-bar {
+  height: 4px;
+  margin-top: 0.16rem;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.archer-stack-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c9854a, #f0d58a);
+}
+
+.archer-banner {
+  align-self: center;
+  margin: 0.55rem 0 0;
+  padding: 0.28rem 0.8rem;
+  border-radius: 999px;
+  background: rgba(12, 10, 16, 0.55);
+  border: 1px solid rgba(212, 180, 90, 0.4);
+  color: var(--gold-soft);
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
+}
+
+.archer-touch {
+  display: none;
+  pointer-events: none;
+  z-index: 4;
+  margin-top: auto;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+body.is-touch .archer-touch {
+  display: flex;
+}
+
+.archer-joy {
+  pointer-events: auto;
+  position: relative;
+  width: 136px;
+  height: 136px;
+  border-radius: 50%;
+  border: 2px solid rgba(212, 180, 90, 0.7);
+  background: rgba(12, 10, 16, 0.5);
+  touch-action: none;
+  flex: none;
+}
+
+.archer-joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(212, 180, 90, 0.9);
+}
+
+.archer-touch-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  max-width: 11rem;
+  text-align: right;
+}
+
+.archer-touch-note p {
+  margin: 0;
+  color: var(--gold-soft);
+}
+
+.archer-touch-note .touch-btn {
+  pointer-events: auto;
+}
+
+.archer-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 14, 0.55);
+  pointer-events: auto;
+  z-index: 6;
+  padding:
+    max(1rem, env(safe-area-inset-top))
+    max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom))
+    max(1rem, env(safe-area-inset-left));
+}
+
+.archer-overlay[hidden] {
+  display: none !important;
+}
+
+.archer-overlay-card {
+  text-align: center;
+  padding: 1.2rem 1.2rem 1.3rem;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(28, 22, 38, 0.96);
+  width: min(100%, 24rem);
+}
+
+.archer-overlay-card h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display);
+  color: var(--gold-soft);
+}
+
+.archer-overlay-card p {
+  margin: 0 0 0.8rem;
+  color: var(--muted);
+}
+
+.archer-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.archer-choice {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  width: 100%;
+  min-height: 52px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 180, 90, 0.45);
+  background: rgba(201, 162, 39, 0.14);
+  color: var(--ink);
+  font: inherit;
+  padding: 0.55rem 0.7rem;
+  cursor: pointer;
+}
+
+.archer-choice strong {
+  font-family: var(--font-display);
+  color: var(--gold-soft);
+}
+
+.archer-choice small {
+  color: var(--muted);
+}
+
+.archer-overlay-card .action-btn {
+  display: block;
+  width: min(100%, 16rem);
+  margin: 0.45rem auto 0;
+}
+
+@media (max-width: 720px), (orientation: landscape) and (max-height: 520px) {
+  .archer-help {
+    display: none;
+  }
+
+  .archer-stats {
+    font-size: 0.8rem;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.75rem;
+  }
+
+  .archer-stacks {
+    max-width: 100%;
+  }
+
+  .archer-joy {
+    width: 112px;
+    height: 112px;
+  }
+
+  .archer-joy-knob {
+    width: 48px;
+    height: 48px;
   }
 }

@@ -1,6 +1,9 @@
 import { publicAsset } from './catalog.js';
+import { readArcherSettings } from './archer/settings.js';
 
 const MUTE_KEY = 'armory-runner-muted';
+/** 활쟁이 효과음 슬라이더 100%가 이전 100%의 3배가 되게 한다. */
+const SFX_BASE = 0.42 * 3;
 const BGM_URL = () => publicAsset('audio/runner-bgm.mp3');
 
 function readMuted() {
@@ -31,6 +34,9 @@ export class RunnerAudio {
     this.sfx = null;
     this.bgm = null;
     this.muted = readMuted();
+    const mix = readArcherSettings();
+    this.bgmLevel = mix.bgm;
+    this.sfxLevel = mix.sfx;
     this._wantBgm = false;
     this._fadeId = 0;
     this._noise = null;
@@ -57,8 +63,28 @@ export class RunnerAudio {
       const play = this.bgm.play();
       if (play?.catch) play.catch(() => {});
     }
-    this.#fadeTo(this.muted ? 0 : 0.42, 700);
+    this.#fadeTo(this.muted ? 0 : this.#bgmLoud(), 700);
     this.play('start');
+  }
+
+  /** 0–1. 재생 중이면 바로 반영한다. */
+  setMix({ bgm, sfx } = {}) {
+    if (bgm != null) this.bgmLevel = Math.min(1, Math.max(0, Number(bgm) || 0));
+    if (sfx != null) this.sfxLevel = Math.min(1, Math.max(0, Number(sfx) || 0));
+    this.#applyMix();
+  }
+
+  #bgmLoud() {
+    return 0.42 * (this.bgmLevel ?? 1);
+  }
+
+  #sfxGain() {
+    return SFX_BASE * (this.sfxLevel ?? 1);
+  }
+
+  #applyMix() {
+    if (this.sfx) this.sfx.gain.value = this.#sfxGain();
+    if (this._wantBgm) this.#fadeTo(this.muted ? 0 : this.#bgmLoud(), 90);
   }
 
   onRunStop() {
@@ -98,6 +124,11 @@ export class RunnerAudio {
       else if (name === 'pickup') this.#blip();
       else if (name === 'step') this.#tone(160, 90, 0.045, 'triangle', 0.035);
       else if (name === 'wind') this.#wind();
+      else if (name === 'bow') this.#bow();
+      else if (name === 'death') this.#death();
+      else if (name === 'wave') this.#wave();
+      else if (name === 'upgrade') this.#arp();
+      else if (name === 'gameover') this.#crash();
     } catch (err) {
       console.warn('[audio]', err);
     }
@@ -112,8 +143,15 @@ export class RunnerAudio {
       this.master.gain.value = this.muted ? 0 : 0.85;
       this.master.connect(this.ctx.destination);
       this.sfx = this.ctx.createGain();
-      this.sfx.gain.value = 0.42;
-      this.sfx.connect(this.master);
+      this.sfx.gain.value = this.#sfxGain();
+      this.sfxLimiter = this.ctx.createDynamicsCompressor();
+      this.sfxLimiter.threshold.value = -12;
+      this.sfxLimiter.knee.value = 8;
+      this.sfxLimiter.ratio.value = 16;
+      this.sfxLimiter.attack.value = 0.002;
+      this.sfxLimiter.release.value = 0.14;
+      this.sfx.connect(this.sfxLimiter);
+      this.sfxLimiter.connect(this.master);
     }
     if (this.ctx.state === 'suspended') {
       const resumed = this.ctx.resume();
@@ -135,8 +173,9 @@ export class RunnerAudio {
 
   #applyMute() {
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.85;
+    if (this.sfx) this.sfx.gain.value = this.#sfxGain();
     if (this.muted) this.#fadeTo(0, 120);
-    else if (this._wantBgm) this.#fadeTo(0.42, 280);
+    else if (this._wantBgm) this.#fadeTo(this.#bgmLoud(), 280);
   }
 
   #fadeTo(target, ms, done) {
@@ -274,6 +313,57 @@ export class RunnerAudio {
     filter.connect(gain);
     src.start();
     src.stop(ctx.currentTime + 1.45);
+  }
+
+  /** 활시위. 짧은 현 소리와 바람. */
+  #bow() {
+    this.#tone(720, 210, 0.08, 'triangle', 0.11);
+    const { ctx, gain } = this.#env();
+    const src = ctx.createBufferSource();
+    src.buffer = this.#noiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'highpass';
+    filter.frequency.value = 1200;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.07, ctx.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.07);
+    src.connect(filter);
+    filter.connect(gain);
+    src.start();
+    src.stop(ctx.currentTime + 0.08);
+  }
+
+  #death() {
+    this.#tone(240, 70, 0.2, 'triangle', 0.1);
+    const { ctx, gain } = this.#env();
+    const src = ctx.createBufferSource();
+    src.buffer = this.#noiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(700, ctx.currentTime);
+    filter.frequency.exponentialRampToValueAtTime(140, ctx.currentTime + 0.22);
+    gain.gain.setValueAtTime(0.16, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.24);
+    src.connect(filter);
+    filter.connect(gain);
+    src.start();
+    src.stop(ctx.currentTime + 0.26);
+  }
+
+  #wave() {
+    [494, 659, 784].forEach((freq, i) => {
+      const { ctx, gain } = this.#env();
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      const t = ctx.currentTime + i * 0.09;
+      osc.frequency.setValueAtTime(freq, t);
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(0.09, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
   }
 
   #crash() {

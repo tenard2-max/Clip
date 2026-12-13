@@ -225,6 +225,56 @@ export function cloneCharacter(source) {
   return cloned;
 }
 
+/**
+ * 화면용 복제본이 캐시 원본과 기하·재질을 공유하지 않게 한다.
+ * 재질 clone 은 텍스처를 공유하므로, 원본 기하만 지우고 텍스처는 복제본이 가진다.
+ */
+export function isolateClone(root) {
+  root.traverse((obj) => {
+    if (obj.geometry) obj.geometry = obj.geometry.clone();
+    if (!obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const cloned = mats.map((mat) => (mat?.clone ? mat.clone() : mat));
+    obj.material = Array.isArray(obj.material) ? cloned : cloned[0];
+  });
+  return root;
+}
+
+/** 이 객체가 독점하는 GPU 자원을 놓는다. textures 가 아니면 공유 텍스처는 남긴다. */
+export function disposeInstance(root, { textures = false, keep = null } = {}) {
+  if (!root) return;
+  const seen = new Set();
+  root.traverse((child) => {
+    if (child.skeleton?.boneTexture) {
+      child.skeleton.boneTexture.dispose();
+      child.skeleton.boneTexture = null;
+    }
+    child.geometry?.dispose?.();
+    const mats = child.material ? [].concat(child.material) : [];
+    for (const mat of mats) {
+      if (!mat?.isMaterial || seen.has(mat)) continue;
+      seen.add(mat);
+      if (textures) {
+        for (const value of Object.values(mat)) {
+          if (!value?.isTexture || value === keep || seen.has(value)) continue;
+          seen.add(value);
+          const image = value.image;
+          value.dispose();
+          if (image && typeof image.close === 'function') {
+            try {
+              image.close();
+            } catch {
+              /* 이미 닫힌 비트맵 */
+            }
+          }
+        }
+      }
+      mat.dispose();
+    }
+  });
+  root.parent?.remove(root);
+}
+
 const FACE_MAT = /eye|face|pupil|iris|teeth|mouth|brow|lash|nose/i;
 
 /** 얼굴로 보이는 메시가 몸 중심에서 어느 쪽(+X/+Z)으로 치우쳤는지. */

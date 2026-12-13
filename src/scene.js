@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -10,6 +11,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { publicAsset } from './catalog.js';
+import { createQueue } from './loadQueue.js';
 import { enhanceMaterials } from './materials.js';
 
 const HDRI_URL = publicAsset('env/studio_small_08_1k.hdr');
@@ -150,6 +152,9 @@ export function createScene(canvas) {
 
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
+  const draco = new DRACOLoader();
+  draco.setDecoderPath(publicAsset('draco/'));
+  loader.setDRACOLoader(draco);
   const clock = new THREE.Clock();
 
   function resize() {
@@ -264,13 +269,36 @@ function downscaleSceneTextures(root) {
   });
 }
 
+function abortError() {
+  return new DOMException('aborted', 'AbortError');
+}
+
 /**
  * XMLHttpRequest를 쓴다.
  * WebKit에서 fetch body 스트림(getReader)이 GLB에서 끝나지 않아 캐릭터가 영영 안 뜬다.
+ * onloadend에서 반드시 끝내야, 폰에서 abort가 안 끝났는데 다음 요청이 걸려 이후 로딩이 전부 실패하지 않는다.
  */
-function fetchBuffer(url, { signal, onProgress } = {}) {
+function fetchBufferOnce(url, { signal, onProgress } = {}) {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(abortError());
+      return;
+    }
     const xhr = new XMLHttpRequest();
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', onAbort);
+      fn(value);
+    };
+    const onAbort = () => {
+      try {
+        xhr.abort();
+      } catch {
+        finish(reject, abortError());
+      }
+    };
     xhr.open('GET', url);
     xhr.responseType = 'arraybuffer';
     xhr.onprogress = (event) => {
@@ -280,19 +308,31 @@ function fetchBuffer(url, { signal, onProgress } = {}) {
       });
     };
     xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
+      if (xhr.status >= 200 && xhr.status < 300 && xhr.response) {
         onProgress?.({ loaded: xhr.response.byteLength, total: xhr.response.byteLength });
-        resolve(xhr.response);
+        finish(resolve, xhr.response);
         return;
       }
-      reject(new Error(`모델을 받지 못했습니다 (${xhr.status})`));
+      const aborted = signal?.aborted || xhr.status === 0;
+      finish(reject, aborted ? abortError() : new Error(`모델을 받지 못했습니다 (${xhr.status})`));
     };
-    xhr.onerror = () => reject(new Error('모델을 받지 못했습니다'));
-    xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'));
-    const onAbort = () => xhr.abort();
+    xhr.onerror = () => finish(reject, new Error('모델을 받지 못했습니다'));
+    xhr.onabort = () => finish(reject, abortError());
+    xhr.onloadend = () => {
+      if (!settled) finish(reject, signal?.aborted ? abortError() : new Error('모델을 받지 못했습니다'));
+    };
     signal?.addEventListener('abort', onAbort, { once: true });
     xhr.send();
   });
+}
+
+async function fetchBuffer(url, options = {}) {
+  try {
+    return await fetchBufferOnce(url, options);
+  } catch (err) {
+    if (options.signal?.aborted || err?.name === 'AbortError') throw err;
+    return fetchBufferOnce(url, options);
+  }
 }
 
 function parseGltf(loader, buffer, url) {
@@ -303,23 +343,56 @@ function parseGltf(loader, buffer, url) {
   });
 }
 
-/** GLB를 로드해 그림자·PBR 보강을 적용한다. signal 로 이전 요청을 취소할 수 있다. */
-export async function loadGltf(loader, url, options = {}) {
-  const buffer = await fetchBuffer(url, {
-    signal: options.signal,
-    onProgress: options.onProgress,
-  });
-  if (options.signal?.aborted) {
-    throw new DOMException('aborted', 'AbortError');
+const enqueueLoad = createQueue();
+const bufferCache = new Map();
+const BUFFER_CACHE_MAX = 3;
+
+function rememberBuffer(url, buffer) {
+  bufferCache.delete(url);
+  bufferCache.set(url, buffer);
+  while (bufferCache.size > BUFFER_CACHE_MAX) {
+    const oldest = bufferCache.keys().next().value;
+    bufferCache.delete(oldest);
   }
-  const gltf = await parseGltf(loader, buffer, url);
-  gltf.scene.traverse((obj) => {
-    if (obj.isMesh) {
-      obj.castShadow = true;
-      obj.receiveShadow = true;
+}
+
+/**
+ * GLB를 로드해 그림자·PBR 보강을 적용한다. signal 로 이전 요청을 취소할 수 있다.
+ * 파싱은 한 줄로만 돈다. 겹치면 meshopt/Draco 힙이 깨져 그 뒤 모델이 전부 실패한다.
+ * beforeParse 는 버퍼를 받은 뒤, 텍스처를 만들기 전에 호출된다.
+ */
+export function loadGltf(loader, url, options = {}) {
+  return enqueueLoad(async () => {
+    if (options.signal?.aborted) throw abortError();
+    let buffer = bufferCache.get(url) ?? null;
+    if (buffer && buffer.byteLength === 0) {
+      bufferCache.delete(url);
+      buffer = null;
     }
+    if (buffer) {
+      bufferCache.delete(url);
+      bufferCache.set(url, buffer);
+      options.onProgress?.({ loaded: buffer.byteLength, total: buffer.byteLength });
+    } else {
+      buffer = await fetchBuffer(url, {
+        signal: options.signal,
+        onProgress: options.onProgress,
+      });
+      if (options.signal?.aborted) throw abortError();
+      rememberBuffer(url, buffer);
+    }
+    if (options.signal?.aborted) throw abortError();
+    options.beforeParse?.();
+    if (options.signal?.aborted) throw abortError();
+    const gltf = await parseGltf(loader, buffer, url);
+    gltf.scene.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+      }
+    });
+    if (prefersMobileGpu()) downscaleSceneTextures(gltf.scene);
+    enhanceMaterials(gltf.scene, { role: options.role ?? 'prop' });
+    return gltf;
   });
-  if (prefersMobileGpu()) downscaleSceneTextures(gltf.scene);
-  enhanceMaterials(gltf.scene, { role: options.role ?? 'prop' });
-  return gltf;
 }

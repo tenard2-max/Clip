@@ -18,6 +18,9 @@ import {
 } from './characterStore.js';
 import { EquipController } from './equip.js';
 import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBytes.js';
+import { ArcherGame } from './archer/game.js';
+import { createRun, mobPace, moveSpeed } from './archer/balance.js';
+import { clampHpStep, readArcherSettings, writeArcherSettings } from './archer/settings.js';
 import { RpgGame } from './rpg/game.js';
 import { RunnerGame } from './runnerGame.js';
 import { bindGpuGuards, createScene } from './scene.js';
@@ -56,6 +59,7 @@ app.innerHTML = `
     <div class="actions">
       <button class="action-btn primary" id="btnRunner" type="button">달리기 게임</button>
       <button class="action-btn primary" id="btnRpg" type="button">RPG 게임</button>
+      <button class="action-btn primary" id="btnArcher" type="button">활쟁이</button>
       <button class="action-btn" id="btnUnequip" type="button">슬롯 해제</button>
       <button class="action-btn" id="btnClear" type="button">전부 해제</button>
     </div>
@@ -167,6 +171,58 @@ app.innerHTML = `
         </div>
       </div>
     </div>
+    <div class="archer-hud" id="archerHud" hidden>
+      <div class="archer-loading" id="archerLoading" hidden>
+        <p id="archerLoadingText">경기장을 준비하는 중…</p>
+        <div class="load-bar" aria-hidden="true"><div id="archerLoadFill"></div></div>
+      </div>
+      <p class="archer-notice" id="archerNotice" hidden></p>
+      <div class="archer-top">
+        <div class="archer-hp-wrap">
+          <div class="archer-hp-label" id="archerHpLabel">체력 100</div>
+          <div class="archer-hp-track" aria-hidden="true"><div id="archerHpFill"></div></div>
+        </div>
+        <div class="archer-stats">
+          <div id="archerWave">1 웨이브</div>
+          <div id="archerMob">몹 2.7</div>
+          <div id="archerRemain">남은 적 0</div>
+          <div id="archerScore">점수 0</div>
+          <div id="archerBest">최고 0</div>
+        </div>
+        <div class="archer-tools">
+          <div class="archer-help" id="archerHelp">WASD 이동 · 마우스 조준 · 클릭 연사 · M 음소거 · Esc 종료</div>
+          <button class="sound-btn" id="btnArcherSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
+          <button class="sound-btn archer-exit-btn" id="btnArcherGear" type="button">설정</button>
+          <button class="sound-btn archer-exit-btn" id="btnArcherExit" type="button">나가기</button>
+        </div>
+      </div>
+      <p class="archer-banner" id="archerBanner">1 웨이브</p>
+      <div class="archer-stacks" id="archerStacks"></div>
+      <div class="archer-touch" id="archerTouch">
+        <div class="archer-joy" id="archerJoy" role="application" aria-label="이동 조이스틱">
+          <div class="archer-joy-knob" id="archerJoyKnob"></div>
+        </div>
+        <div class="archer-touch-note">
+          <p>가까운 적을 자동으로 조준하고 쏩니다</p>
+          <button class="touch-btn touch-btn-exit" id="btnArcherExitTouch" type="button">종료</button>
+        </div>
+      </div>
+      <div class="archer-overlay" id="archerUpgrade" hidden>
+        <div class="archer-overlay-card">
+          <h3>강화 선택</h3>
+          <p>웨이브를 버텼습니다. 하나를 고르세요.</p>
+          <div class="archer-choices" id="archerChoices"></div>
+        </div>
+      </div>
+      <div class="archer-overlay" id="archerOver" hidden>
+        <div class="archer-overlay-card">
+          <h3>게임 오버</h3>
+          <p id="archerOverText">점수 0</p>
+          <button class="action-btn primary" id="btnArcherRetry" type="button">다시하기</button>
+          <button class="action-btn" id="btnArcherLeave" type="button">대장간으로</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="modal-backdrop" id="runnerModal" hidden>
@@ -205,7 +261,48 @@ const armorList = document.querySelector('#armorList');
 const btnRestoreAll = document.querySelector('#btnRestoreAll');
 const runnerModal = document.querySelector('#runnerModal');
 document.body.appendChild(runnerModal);
-document.body.insertAdjacentHTML('beforeend', rpgModalMarkup);
+const archerLobbyMarkup = `
+  <div class="modal-backdrop" id="archerLobby" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="archerLobbyTitle">
+      <h2 id="archerLobbyTitle">활쟁이</h2>
+      <p>캐릭터를 고릅니다. 2MB 이하 모델은 대장간 미리보기도 바꿉니다. 고른 인물은 이 브라우저에 남습니다.</p>
+      <p id="archerLobbyError" class="archer-lobby-error" hidden></p>
+      <div class="runner-pick-list" id="archerPickList"></div>
+      <div class="modal-actions">
+        <button class="action-btn" id="btnArcherLobbySettings" type="button">설정</button>
+        <button class="action-btn primary" id="btnArcherStart" type="button">시작</button>
+        <button class="action-btn" id="btnArcherLobbyCancel" type="button">취소</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="archerSettings" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="archerSettingsTitle">
+      <h2 id="archerSettingsTitle">활쟁이 설정</h2>
+      <p class="archer-settings-note">체력 증가는 다음 스테이지부터 적용됩니다. 배경 음악과 효과음은 바로 바뀝니다.</p>
+      <p class="archer-settings-note" id="archerMobPace">1스테이지 몹 속도는 플레이어보다 2 느립니다. 30스테이지마다 1 빨라집니다.</p>
+      <label class="archer-setting" for="archerHpStep">
+        <span>스테이지마다 몹 체력 <b id="archerHpStepLabel">+0.5</b></span>
+        <span class="archer-setting-row">
+          <button class="action-btn" id="btnArcherHpMinus" type="button" aria-label="체력 증가 낮추기">−</button>
+          <input id="archerHpStep" type="range" min="0" max="10" step="0.1" value="0.5" />
+          <button class="action-btn" id="btnArcherHpPlus" type="button" aria-label="체력 증가 높이기">+</button>
+        </span>
+      </label>
+      <label class="archer-setting" for="archerBgm">
+        <span>배경 음악 <b id="archerBgmLabel">100%</b></span>
+        <input id="archerBgm" type="range" min="0" max="100" step="1" value="100" />
+      </label>
+      <label class="archer-setting" for="archerSfx">
+        <span>효과음 <b id="archerSfxLabel">100%</b></span>
+        <input id="archerSfx" type="range" min="0" max="100" step="1" value="100" />
+      </label>
+      <div class="modal-actions">
+        <button class="action-btn primary" id="btnArcherSettingsClose" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+`;
+document.body.insertAdjacentHTML('beforeend', rpgModalMarkup + archerLobbyMarkup);
 const rpgModal = document.querySelector('#rpgModal');
 const rpgPickList = document.querySelector('#rpgPickList');
 const rpgHud = document.querySelector('#rpgHud');
@@ -229,6 +326,25 @@ const rpgChoices = document.querySelector('#rpgChoices');
 const rpgPause = document.querySelector('#rpgPause');
 const rpgWin = document.querySelector('#rpgWin');
 const btnRpgSound = document.querySelector('#btnRpgSound');
+const archerHud = document.querySelector('#archerHud');
+const archerLoading = document.querySelector('#archerLoading');
+const archerLoadingText = document.querySelector('#archerLoadingText');
+const archerLoadFill = document.querySelector('#archerLoadFill');
+const archerNotice = document.querySelector('#archerNotice');
+const archerHpLabel = document.querySelector('#archerHpLabel');
+const archerHpFill = document.querySelector('#archerHpFill');
+const archerWave = document.querySelector('#archerWave');
+const archerMob = document.querySelector('#archerMob');
+const archerRemain = document.querySelector('#archerRemain');
+const archerScore = document.querySelector('#archerScore');
+const archerBest = document.querySelector('#archerBest');
+const archerBanner = document.querySelector('#archerBanner');
+const archerUpgrade = document.querySelector('#archerUpgrade');
+const archerChoices = document.querySelector('#archerChoices');
+const archerStacks = document.querySelector('#archerStacks');
+const archerOver = document.querySelector('#archerOver');
+const archerOverText = document.querySelector('#archerOverText');
+const btnArcherSound = document.querySelector('#btnArcherSound');
 const runnerPickList = document.querySelector('#runnerPickList');
 const forgeHud = document.querySelector('#forgeHud');
 const runnerHud = document.querySelector('#runnerHud');
@@ -271,6 +387,12 @@ function syncTouchUi() {
       ? '조이스틱 이동 · 드래그로 카메라 · 물약 버튼'
       : 'WASD 이동 · Shift 달리기 · 드래그 카메라 · J 공격 · E 대화 · Q 물약 · Esc 종료';
   }
+  const archerHelp = document.querySelector('#archerHelp');
+  if (archerHelp) {
+    archerHelp.textContent = touch
+      ? '왼쪽 조이스틱으로 이동 · 가까운 적 자동 조준 · M 음소거'
+      : 'WASD 이동 · 마우스 조준 · 클릭 연사 · M 음소거 · Esc 종료';
+  }
 }
 
 syncTouchUi();
@@ -287,6 +409,10 @@ let runnerMode = false;
 let runnerCharacterId = null;
 let rpgMode = false;
 let rpgCharacterId = null;
+let archerMode = false;
+let archerCharacterId = null;
+let archerOfferKey = -1;
+let archerStackKey = '';
 let rpgDialogueKey = -1;
 
 const world = createScene(canvas);
@@ -370,7 +496,86 @@ const rpg = new RpgGame(world, runner.audio, {
     }
   },
 });
-window.__armory = { world, equip, runner, rpg };
+const archer = new ArcherGame(world, runner.audio, {
+  onExit: () => leaveArcher(),
+  onMute: () => syncSoundButton(),
+  onCloseSettings: () => closeArcherSettings(),
+  beforeCharacterParse: () => equip.releaseGpu(),
+  onLoadFailed: (message) => {
+    leaveArcher();
+    const err = document.querySelector('#archerLobbyError');
+    if (err) {
+      err.hidden = false;
+      err.textContent = message;
+    }
+    setStatus(message, true);
+    renderArcherPick();
+    const lobby = document.querySelector('#archerLobby');
+    if (lobby) lobby.hidden = false;
+  },
+  onLoading: (info) => {
+    if (!info?.label) {
+      archerLoading.hidden = true;
+      return;
+    }
+    archerLoading.hidden = false;
+    archerLoadingText.textContent = info.label;
+    const ratio = info.total ? Math.min(1, info.loaded / info.total) : null;
+    archerLoadFill.style.width = ratio == null ? '28%' : `${Math.round(ratio * 100)}%`;
+  },
+  onNotice: (text) => {
+    archerNotice.hidden = !text;
+    archerNotice.textContent = text || '';
+    clearTimeout(archerNotice._timer);
+    if (text) {
+      archerNotice._timer = setTimeout(() => {
+        archerNotice.hidden = true;
+      }, 3200);
+    }
+  },
+  onHud: (info) => {
+    archerHpLabel.textContent = `체력 ${info.hp}`;
+    archerHpFill.style.width = `${info.hpPct}%`;
+    archerWave.textContent = `${info.wave} 웨이브`;
+    if (archerMob) archerMob.textContent = `몹 ${info.mobSpeed}`;
+    archerRemain.textContent = `남은 적 ${info.remain}`;
+    archerScore.textContent = `점수 ${info.score}`;
+    archerBest.textContent = `최고 ${info.best}`;
+    archerBanner.textContent = info.banner || `${info.wave} 웨이브`;
+    archerOver.hidden = !info.gameOver;
+    archerUpgrade.hidden = !info.offer;
+    if (info.gameOver) {
+      archerOverText.textContent = `점수 ${info.score} · 최고 ${info.best}`;
+    }
+    if (info.offerKey !== archerOfferKey) {
+      archerOfferKey = info.offerKey;
+      archerChoices.innerHTML = (info.offer || [])
+        .map(
+          (item, index) => `
+        <button class="archer-choice" type="button" data-archer-upgrade="${index}">
+          <strong>${item.name}</strong>
+          <small>${item.currentText || item.desc}</small>
+          <small>${item.nextText || ''}</small>
+        </button>`,
+        )
+        .join('');
+    }
+    const stackKey = (info.stacks || []).map((item) => `${item.id}:${item.count}`).join('|');
+    if (stackKey !== archerStackKey) {
+      archerStackKey = stackKey;
+      archerStacks.innerHTML = (info.stacks || [])
+        .map(
+          (item) => `
+        <div class="archer-stack" data-stack="${item.id}">
+          <b>${item.label} x${item.count}${item.detail ? ` ${item.detail}` : ''}</b>
+          <div class="archer-stack-bar" aria-hidden="true"><span style="width:${Math.round(item.gauge * 100)}%"></span></div>
+        </div>`,
+        )
+        .join('');
+    }
+  },
+});
+window.__armory = { world, equip, runner, rpg, archer };
 
 function drawRpgMap(info) {
   if (!rpgMap) return;
@@ -421,7 +626,7 @@ function syncSoundButton() {
   const muted = runner.audio.muted;
   const label = muted ? '소리 켜기' : '소리 끄기';
   const icon = muted ? '🔇' : '🔊';
-  for (const btn of [btnRunnerSound, btnRpgSound]) {
+  for (const btn of [btnRunnerSound, btnRpgSound, btnArcherSound]) {
     if (!btn) continue;
     btn.textContent = icon;
     btn.setAttribute('aria-label', label);
@@ -708,14 +913,14 @@ armorList.addEventListener('click', (e) => {
 });
 
 document.querySelector('#btnUnequip').addEventListener('click', () => {
-  if (busy || runnerMode || rpgMode) return;
+  if (busy || runnerMode || rpgMode || archerMode) return;
   withBusy('슬롯 해제…', async () => {
     equip.unequip(activeSlot);
   });
 });
 
 document.querySelector('#btnClear').addEventListener('click', () => {
-  if (busy || runnerMode || rpgMode) return;
+  if (busy || runnerMode || rpgMode || archerMode) return;
   withBusy('전부 해제…', async () => {
     equip.clearAllArmor();
   });
@@ -728,7 +933,7 @@ btnRestoreAll.addEventListener('click', () => {
 });
 
 function openRunnerPicker() {
-  if (busy || runnerMode || rpgMode) return;
+  if (busy || runnerMode || rpgMode || archerMode) return;
   const list = sortByWeight(runnableCharacters(hiddenIds));
   if (list.length === 0) {
     setStatus('달리기 가능한 캐릭터가 없습니다', true);
@@ -807,7 +1012,7 @@ async function restartRunner() {
 }
 
 function openRpgPicker() {
-  if (busy || runnerMode || rpgMode) return;
+  if (busy || runnerMode || rpgMode || archerMode) return;
   const list = sortByWeight(runnableCharacters(hiddenIds));
   if (list.length === 0) {
     setStatus('RPG에 쓸 캐릭터가 없습니다', true);
@@ -831,7 +1036,7 @@ function closeRpgPicker() {
 
 async function enterRpg(characterId) {
   const character = getCharacter(characterId);
-  if (!character || runnerMode) return;
+  if (!character || runnerMode || archerMode) return;
   runner.audio.primeFromGesture();
   closeRpgPicker();
   busy = true;
@@ -884,8 +1089,244 @@ function leaveRpg() {
   setStatus('대장간 모드');
 }
 
+async function enterArcher(characterId) {
+  const character = getCharacter(characterId);
+  if (!character || runnerMode || rpgMode) return;
+  const lobbyError = document.querySelector('#archerLobbyError');
+  if (lobbyError) lobbyError.hidden = true;
+  runner.audio.primeFromGesture();
+  busy = true;
+  setStatus(`${character.name} 으로 활을 드는 중…`);
+  try {
+    archerCharacterId = characterId;
+    if (equip.root) equip.root.visible = false;
+    loadBanner.hidden = true;
+    forgeHud.hidden = true;
+    archerHud.hidden = false;
+    archerOver.hidden = true;
+    archerUpgrade.hidden = true;
+    archerNotice.hidden = true;
+    archerLoading.hidden = false;
+    archerLoadingText.textContent = '경기장을 띄우는 중…';
+    archerLoadFill.style.width = '12%';
+    archerOfferKey = -1;
+    archerStackKey = '';
+    archerStacks.innerHTML = '';
+    document.body.classList.add('archer-mode');
+    archerMode = true;
+    syncTouchUi();
+    world.resize();
+    equip.cancelPending();
+    await archer.start(character, equip.getLoadout(character.id));
+    if (!archerMode || !archer.active) return;
+    world.resize();
+    setStatus(isTouchUi() ? '활쟁이 · 종료 버튼으로 나감' : '활쟁이 · Esc 종료');
+  } catch (err) {
+    console.error(err);
+    setStatus(err?.message ?? '활쟁이 시작 실패', true);
+    leaveArcher();
+  } finally {
+    busy = false;
+  }
+}
+
+function leaveArcher() {
+  runner.audio.onRunStop();
+  if (archer.active) archer.stop(false);
+  archerMode = false;
+  document.body.classList.remove('archer-mode');
+  archerHud.hidden = true;
+  archerOver.hidden = true;
+  archerUpgrade.hidden = true;
+  archerLoading.hidden = true;
+  archerNotice.hidden = true;
+  forgeHud.hidden = false;
+  if (equip.root) equip.root.visible = true;
+  world.controls.enabled = true;
+  world.resize();
+  setStatus('대장간 모드');
+  if (equip.tookGpu && activeCharacterId) {
+    equip.tookGpu = false;
+    selectCharacter(activeCharacterId);
+  }
+}
+
+async function restartArcher() {
+  if (!archerCharacterId) return;
+  archerOver.hidden = true;
+  await enterArcher(archerCharacterId);
+}
+
 document.querySelector('#btnRunner').addEventListener('click', () => openRunnerPicker());
 document.querySelector('#btnRpg').addEventListener('click', () => openRpgPicker());
+const archerLobby = document.querySelector('#archerLobby');
+const archerPickList = document.querySelector('#archerPickList');
+const archerSettings = document.querySelector('#archerSettings');
+const archerHpStep = document.querySelector('#archerHpStep');
+const archerHpStepLabel = document.querySelector('#archerHpStepLabel');
+const archerBgm = document.querySelector('#archerBgm');
+const archerBgmLabel = document.querySelector('#archerBgmLabel');
+const archerSfx = document.querySelector('#archerSfx');
+const archerSfxLabel = document.querySelector('#archerSfxLabel');
+const PREVIEW_BYTES = 2 * 1024 * 1024;
+
+function paintArcherSettings() {
+  const settings = readArcherSettings();
+  archerHpStep.value = String(settings.hpStep);
+  archerHpStepLabel.textContent = `+${settings.hpStep.toFixed(1)}`;
+  archerBgm.value = String(Math.round(settings.bgm * 100));
+  archerBgmLabel.textContent = `${Math.round(settings.bgm * 100)}%`;
+  archerSfx.value = String(Math.round(settings.sfx * 100));
+  archerSfxLabel.textContent = `${Math.round(settings.sfx * 100)}%`;
+  const pace = document.querySelector('#archerMobPace');
+  if (pace) {
+    const player = archer?.active ? moveSpeed(archer.run) : moveSpeed(createRun());
+    const wave = archer?.active ? archer.wave : 1;
+    const slime = mobPace(player, wave, 'slime');
+    const gap = Math.round((player - slime) * 10) / 10;
+    pace.textContent = `${wave}스테이지 몹 속도 ${slime.toFixed(1)} (플레이어 ${player.toFixed(1)}보다 ${gap} 느림) · 30스테이지마다 +1`;
+  }
+}
+
+function renderArcherPick() {
+  const settings = readArcherSettings();
+  const chosen = settings.characterId && getCharacter(settings.characterId) && !hiddenIds.includes(settings.characterId)
+    ? settings.characterId
+    : activeCharacterId;
+  const list = sortByWeight(filterCharacters({ hiddenIds }));
+  archerPickList.innerHTML = list
+    .map((c) => {
+      const size = modelSizeLabel(c.file);
+      return `
+    <button class="runner-pick-btn${c.id === chosen ? ' is-on' : ''}" data-archer-char="${c.id}" type="button">
+      ${c.name}
+      <small>${c.source}${size ? ` · ${size}` : ''}</small>
+    </button>`;
+    })
+    .join('');
+  archerPickList.dataset.chosen = chosen || '';
+}
+
+function openArcherLobby() {
+  if (busy || runnerMode || rpgMode || archerMode) return;
+  const err = document.querySelector('#archerLobbyError');
+  if (err && document.querySelector('#status')?.classList.contains('error') === false) err.hidden = true;
+  renderArcherPick();
+  archerLobby.hidden = false;
+}
+
+function closeArcherLobby() {
+  archerLobby.hidden = true;
+}
+
+function openArcherSettings(fromGame) {
+  paintArcherSettings();
+  archerSettings.hidden = false;
+  archerSettings.dataset.fromGame = fromGame ? '1' : '';
+  if (fromGame && archer.active) archer.setHold(true);
+}
+
+function closeArcherSettings() {
+  if (!archerSettings || archerSettings.hidden) {
+    if (archer.active) archer.setHold(false);
+    return;
+  }
+  archerSettings.hidden = true;
+  if (archerSettings.dataset.fromGame === '1') archer.setHold(false);
+  archerSettings.dataset.fromGame = '';
+}
+
+function commitHpStep(next) {
+  const hpStep = clampHpStep(next);
+  writeArcherSettings({ hpStep });
+  paintArcherSettings();
+}
+
+function commitMix() {
+  const bgm = Number(archerBgm.value) / 100;
+  const sfx = Number(archerSfx.value) / 100;
+  writeArcherSettings({ bgm, sfx });
+  paintArcherSettings();
+  runner.audio.setMix({ bgm, sfx });
+}
+
+document.querySelector('#btnArcher').addEventListener('click', () => openArcherLobby());
+document.querySelector('#btnArcherLobbyCancel').addEventListener('click', () => closeArcherLobby());
+document.querySelector('#btnArcherLobbySettings').addEventListener('click', () => openArcherSettings(false));
+document.querySelector('#btnArcherStart').addEventListener('click', () => {
+  const chosen = archerPickList.dataset.chosen || readArcherSettings().characterId || activeCharacterId;
+  if (!chosen || !getCharacter(chosen)) {
+    setStatus('활쟁이에 쓸 인물을 골라 주세요', true);
+    return;
+  }
+  writeArcherSettings({ characterId: chosen });
+  closeArcherLobby();
+  closeArcherSettings();
+  enterArcher(chosen);
+});
+archerPickList.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-archer-char]');
+  if (!btn) return;
+  const id = btn.dataset.archerChar;
+  writeArcherSettings({ characterId: id });
+  renderArcherPick();
+  const character = getCharacter(id);
+  const bytes = modelBytes(character?.file) ?? Number.MAX_SAFE_INTEGER;
+  if (bytes <= PREVIEW_BYTES) selectCharacter(id);
+});
+archerLobby.addEventListener('click', (event) => {
+  if (event.target === archerLobby) closeArcherLobby();
+});
+document.querySelector('#btnArcherGear').addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  openArcherSettings(true);
+});
+document.querySelector('#btnArcherSettingsClose').addEventListener('click', () => closeArcherSettings());
+archerSettings.addEventListener('click', (event) => {
+  if (event.target === archerSettings) closeArcherSettings();
+});
+document.querySelector('#btnArcherHpMinus').addEventListener('click', () => {
+  commitHpStep(readArcherSettings().hpStep - 0.1);
+});
+document.querySelector('#btnArcherHpPlus').addEventListener('click', () => {
+  commitHpStep(readArcherSettings().hpStep + 0.1);
+});
+archerHpStep.addEventListener('input', () => commitHpStep(archerHpStep.value));
+archerBgm.addEventListener('input', () => {
+  commitMix();
+});
+archerSfx.addEventListener('input', () => commitMix());
+archerSfx.addEventListener('change', () => {
+  if (archer.active) runner.audio.play('button');
+});
+document.querySelector('#btnArcherExit').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveArcher();
+});
+document.querySelector('#btnArcherExitTouch').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveArcher();
+});
+document.querySelector('#btnArcherLeave').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveArcher();
+});
+document.querySelector('#btnArcherRetry').addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.play('button');
+  restartArcher();
+});
+btnArcherSound.addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.toggle();
+  syncSoundButton();
+});
+archerChoices.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-archer-upgrade]');
+  if (!btn) return;
+  runner.audio.play('button');
+  archer.chooseUpgrade(Number(btn.dataset.archerUpgrade));
+});
 document.querySelector('#btnRpgCancel').addEventListener('click', () => closeRpgPicker());
 document.querySelector('#btnRpgExit').addEventListener('click', () => {
   runner.audio.play('button');
@@ -975,6 +1416,7 @@ function animate() {
   const delta = world.clock.getDelta();
   if (runnerMode) runner.update(delta);
   else if (rpgMode) rpg.update(delta);
+  else if (archerMode) archer.update(delta);
   else equip.update(delta);
   world.renderFrame();
 }
