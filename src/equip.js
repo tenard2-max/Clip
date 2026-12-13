@@ -4,6 +4,8 @@ import {
   boneBounds,
   cloneCharacter,
   computeLandmarks,
+  disposeInstance,
+  isolateClone,
   faceDirectionXZ,
   findSlotBone,
   prepareProp,
@@ -49,6 +51,7 @@ export class EquipController {
     };
     this.outfitRoot = null;
     this.cache = new Map();
+    this.clipCache = new Map();
     /** @type {{ object: THREE.Object3D, bone: THREE.Bone|null, anchor: THREE.Object3D|null, mode: string, offset: THREE.Vector3 }[]} */
     this.followers = [];
     this.landmarks = null;
@@ -77,39 +80,39 @@ export class EquipController {
   }
 
   async #loadCached(url, role = 'prop', options = {}) {
-    if (this.cache.has(url)) {
-      options.onProgress?.({ loaded: 1, total: 1 });
-      return cloneCharacter(this.cache.get(url));
-    }
     const gltf = await loadGltf(this.loader, url, { role, ...options });
     if (options.signal?.aborted) {
+      disposeInstance(gltf.scene, { textures: true });
       throw new DOMException('aborted', 'AbortError');
     }
-    this.cache.set(url, gltf.scene);
-    this.cache.set(`${url}::anims`, gltf.animations ?? []);
-    return cloneCharacter(gltf.scene);
+    const model = isolateClone(cloneCharacter(gltf.scene));
+    disposeInstance(gltf.scene, { textures: false });
+    this.clipCache.set(url, gltf.animations ?? []);
+    return model;
   }
 
   #getAnims(url) {
-    return this.cache.get(`${url}::anims`) ?? [];
+    return this.clipCache.get(url) ?? [];
+  }
+
+  /** 화면에 있는 인물과 장비를 지운다. 다음 파싱이 텍스처를 만들기 전에 부른다. */
+  #freeShown() {
+    this.#clearVisuals();
+    if (this.characterRoot) {
+      disposeInstance(this.characterRoot, { textures: true });
+      this.characterRoot = null;
+    }
+    this.mixer = null;
+  }
+
+  /** 활쟁이가 경기장 모델을 올리기 전에 대장간 쪽 GPU 를 비운다. */
+  releaseGpu() {
+    this.#freeShown();
+    this.tookGpu = true;
   }
 
   #disposeObject(obj) {
-    if (!obj) return;
-    obj.traverse((child) => {
-      if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        const mats = Array.isArray(child.material) ? child.material : [child.material];
-        for (const mat of mats) {
-          for (const key of Object.keys(mat)) {
-            const value = mat[key];
-            if (value && value.isTexture) value.dispose();
-          }
-          mat.dispose();
-        }
-      }
-    });
-    if (obj.parent) obj.parent.remove(obj);
+    disposeInstance(obj, { textures: true });
   }
 
   #remember() {
@@ -365,12 +368,16 @@ export class EquipController {
       model = await this.#loadCached(url, 'character', {
         signal: abort.signal,
         onProgress: hooks.onProgress,
+        beforeParse: () => this.#freeShown(),
       });
     } catch (err) {
       if (err?.name === 'AbortError' || token !== this._token) return null;
       throw err;
     }
-    if (token !== this._token || abort.signal.aborted) return null;
+    if (token !== this._token || abort.signal.aborted) {
+      disposeInstance(model, { textures: true });
+      return null;
+    }
     const anims = this.#getAnims(url);
 
     this.#clearVisuals();

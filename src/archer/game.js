@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { characterUrl } from '../catalog.js';
-import { cloneCharacter, findSlotBone } from '../fit.js';
+import { cloneCharacter, disposeInstance, findSlotBone, isolateClone } from '../fit.js';
 import { loadGltf } from '../scene.js';
 import { mountLoadout } from '../rpg/armorMount.js';
 import { createAvatarAnim, fitRpgAvatar } from '../rpg/avatar.js';
@@ -325,15 +325,9 @@ export class ArcherGame {
       this.root.remove(child);
       dumped.push(child);
     }
+    const keep = this.world.scene?.environment ?? null;
     for (const child of dumped) {
-      child.traverse?.((obj) => {
-        obj.geometry?.dispose?.();
-        const mats = obj.material ? [].concat(obj.material) : [];
-        for (const mat of mats) {
-          if (mat.map && mat.map !== mat) mat.map.dispose?.();
-          mat.dispose?.();
-        }
-      });
+      disposeInstance(child, { textures: true, keep });
     }
     for (const material of this._owned || []) material.dispose?.();
     for (const geometry of this._geometries || []) geometry.dispose?.();
@@ -1532,6 +1526,7 @@ export class ArcherGame {
       const gltf = await loadGltf(this.world.loader, characterUrl(character.file), {
         role: 'character',
         signal: abort.signal,
+        beforeParse: () => this.hooks.beforeCharacterParse?.(),
         onProgress: (progress) => {
           if (failed || !this.active) return;
           const pct = progress.total ? Math.min(99, Math.round((progress.loaded / progress.total) * 100)) : null;
@@ -1541,8 +1536,12 @@ export class ArcherGame {
         },
       });
       clearTimeout(timer);
-      if (token !== this._token || !this.active || failed) return;
-      const model = cloneCharacter(gltf.scene);
+      if (token !== this._token || !this.active || failed) {
+        disposeInstance(gltf.scene, { textures: true, keep: this.world.scene?.environment ?? null });
+        return;
+      }
+      const model = isolateClone(cloneCharacter(gltf.scene));
+      disposeInstance(gltf.scene, { textures: false });
       model.name = `ArcherAvatar_${character.id}`;
       model.traverse((obj) => {
         if (obj.isMesh) {

@@ -500,6 +500,7 @@ const archer = new ArcherGame(world, runner.audio, {
   onExit: () => leaveArcher(),
   onMute: () => syncSoundButton(),
   onCloseSettings: () => closeArcherSettings(),
+  beforeCharacterParse: () => equip.releaseGpu(),
   onLoadFailed: (message) => {
     leaveArcher();
     const err = document.querySelector('#archerLobbyError');
@@ -1144,6 +1145,10 @@ function leaveArcher() {
   world.controls.enabled = true;
   world.resize();
   setStatus('대장간 모드');
+  if (equip.tookGpu && activeCharacterId) {
+    equip.tookGpu = false;
+    selectCharacter(activeCharacterId);
+  }
 }
 
 async function restartArcher() {
