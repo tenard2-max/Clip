@@ -92,6 +92,12 @@ export class RunnerAudio {
       else if (name === 'crash') this.#crash();
       else if (name === 'button') this.#tone(640, 480, 0.05, 'square', 0.05);
       else if (name === 'start') this.#start();
+      else if (name === 'hit') this.#tone(240, 110, 0.09, 'square', 0.1);
+      else if (name === 'hurt') this.#tone(280, 70, 0.16, 'sine', 0.12);
+      else if (name === 'talk') this.#tone(540, 680, 0.07, 'sine', 0.06);
+      else if (name === 'pickup') this.#blip();
+      else if (name === 'step') this.#tone(160, 90, 0.045, 'triangle', 0.035);
+      else if (name === 'wind') this.#wind();
     } catch (err) {
       console.warn('[audio]', err);
     }
@@ -252,6 +258,22 @@ export class RunnerAudio {
       osc.start(t);
       osc.stop(t + 0.12);
     });
+  }
+
+  #wind() {
+    const { ctx, gain } = this.#env();
+    const src = ctx.createBufferSource();
+    src.buffer = this.#noiseBuffer();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, ctx.currentTime);
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.03, ctx.currentTime + 0.2);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 1.4);
+    src.connect(filter);
+    filter.connect(gain);
+    src.start();
+    src.stop(ctx.currentTime + 1.45);
   }
 
   #crash() {

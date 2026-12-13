@@ -18,6 +18,7 @@ import {
 } from './characterStore.js';
 import { EquipController } from './equip.js';
 import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBytes.js';
+import { RpgGame } from './rpg/game.js';
 import { RunnerGame } from './runnerGame.js';
 import { bindGpuGuards, createScene } from './scene.js';
 
@@ -54,6 +55,7 @@ app.innerHTML = `
     </div>
     <div class="actions">
       <button class="action-btn primary" id="btnRunner" type="button">달리기 게임</button>
+      <button class="action-btn primary" id="btnRpg" type="button">RPG 게임</button>
       <button class="action-btn" id="btnUnequip" type="button">슬롯 해제</button>
       <button class="action-btn" id="btnClear" type="button">전부 해제</button>
     </div>
@@ -108,6 +110,63 @@ app.innerHTML = `
         </div>
       </div>
     </div>
+    <div class="rpg-hud" id="rpgHud" hidden>
+      <div class="rpg-loading" id="rpgLoading" hidden>
+        <p id="rpgLoadingText">골짜기를 준비하는 중…</p>
+        <div class="load-bar" aria-hidden="true"><div id="rpgLoadFill"></div></div>
+      </div>
+      <p class="rpg-notice" id="rpgNotice" hidden></p>
+      <div class="rpg-top">
+        <div class="rpg-hp-wrap">
+          <div class="rpg-hp-label" id="rpgHpLabel">체력 100</div>
+          <div class="rpg-hp-track" aria-hidden="true"><div id="rpgHpFill"></div></div>
+          <div class="rpg-meta" id="rpgMeta">Lv.1 · 금화 0</div>
+          <div class="rpg-quest" id="rpgQuest">의뢰: 장로와 이야기하기</div>
+        </div>
+        <canvas class="rpg-map" id="rpgMap" width="112" height="112" aria-label="미니맵"></canvas>
+        <div class="rpg-tools">
+          <div class="rpg-help" id="rpgHelp">WASD 이동 · Shift 달리기 · 드래그 카메라 · J 공격 · E 대화 · Esc 종료</div>
+          <button class="sound-btn" id="btnRpgSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
+          <button class="sound-btn rpg-pause-btn" id="btnRpgPause" type="button">일시정지</button>
+        </div>
+      </div>
+      <p class="rpg-prompt" id="rpgPrompt" hidden></p>
+      <div class="rpg-dialog" id="rpgDialog" hidden>
+        <div class="rpg-dialog-head">
+          <div class="rpg-portrait" id="rpgPortrait">이</div>
+          <div class="rpg-speaker" id="rpgSpeaker"></div>
+        </div>
+        <p id="rpgDialogText"></p>
+        <div class="rpg-choices" id="rpgChoices"></div>
+      </div>
+      <div class="rpg-touch" id="rpgTouch">
+        <div class="rpg-joy" id="rpgJoy" role="application" aria-label="이동 조이스틱">
+          <div class="rpg-joy-knob" id="rpgJoyKnob"></div>
+        </div>
+        <div class="rpg-touch-right">
+          <button class="touch-btn rpg-touch-action" id="btnRpgAttack" type="button">공격</button>
+          <button class="touch-btn rpg-touch-action" id="btnRpgTalk" type="button">대화</button>
+          <button class="touch-btn rpg-touch-action" id="btnRpgPotion" type="button">물약</button>
+          <button class="touch-btn touch-btn-exit" id="btnRpgExit" type="button">종료</button>
+        </div>
+      </div>
+      <div class="rpg-overlay" id="rpgPause" hidden>
+        <div class="rpg-overlay-card">
+          <h3>일시정지</h3>
+          <p>골짜기에서 잠시 쉬고 있습니다.</p>
+          <button class="action-btn primary" id="btnRpgResume" type="button">이어하기</button>
+          <button class="action-btn" id="btnRpgLeave" type="button">대장간으로</button>
+        </div>
+      </div>
+      <div class="rpg-overlay" id="rpgWin" hidden>
+        <div class="rpg-overlay-card">
+          <h3>골짜기가 잠잠해졌습니다</h3>
+          <p id="rpgWinText">장로가 마을의 감사를 전했습니다.</p>
+          <p id="rpgReward"></p>
+          <button class="action-btn primary" id="btnRpgWinExit" type="button">대장간으로</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="modal-backdrop" id="runnerModal" hidden>
@@ -117,6 +176,19 @@ app.innerHTML = `
       <div class="runner-pick-list" id="runnerPickList"></div>
       <div class="modal-actions">
         <button class="action-btn" id="btnRunnerCancel" type="button">취소</button>
+      </div>
+    </div>
+  </div>
+`;
+
+const rpgModalMarkup = `
+  <div class="modal-backdrop" id="rpgModal" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="rpgModalTitle">
+      <h2 id="rpgModalTitle">RPG 캐릭터 선택</h2>
+      <p>가벼운 모델이 위에 있습니다. 고른 캐릭터의 장착 장비도 함께 들어갑니다.</p>
+      <div class="runner-pick-list" id="rpgPickList"></div>
+      <div class="modal-actions">
+        <button class="action-btn" id="btnRpgCancel" type="button">취소</button>
       </div>
     </div>
   </div>
@@ -133,6 +205,30 @@ const armorList = document.querySelector('#armorList');
 const btnRestoreAll = document.querySelector('#btnRestoreAll');
 const runnerModal = document.querySelector('#runnerModal');
 document.body.appendChild(runnerModal);
+document.body.insertAdjacentHTML('beforeend', rpgModalMarkup);
+const rpgModal = document.querySelector('#rpgModal');
+const rpgPickList = document.querySelector('#rpgPickList');
+const rpgHud = document.querySelector('#rpgHud');
+const rpgLoading = document.querySelector('#rpgLoading');
+const rpgLoadingText = document.querySelector('#rpgLoadingText');
+const rpgLoadFill = document.querySelector('#rpgLoadFill');
+const rpgNotice = document.querySelector('#rpgNotice');
+const rpgHelp = document.querySelector('#rpgHelp');
+const rpgHpLabel = document.querySelector('#rpgHpLabel');
+const rpgHpFill = document.querySelector('#rpgHpFill');
+const rpgQuest = document.querySelector('#rpgQuest');
+const rpgMeta = document.querySelector('#rpgMeta');
+const rpgMap = document.querySelector('#rpgMap');
+const rpgPortrait = document.querySelector('#rpgPortrait');
+const rpgReward = document.querySelector('#rpgReward');
+const rpgPrompt = document.querySelector('#rpgPrompt');
+const rpgDialog = document.querySelector('#rpgDialog');
+const rpgSpeaker = document.querySelector('#rpgSpeaker');
+const rpgDialogText = document.querySelector('#rpgDialogText');
+const rpgChoices = document.querySelector('#rpgChoices');
+const rpgPause = document.querySelector('#rpgPause');
+const rpgWin = document.querySelector('#rpgWin');
+const btnRpgSound = document.querySelector('#btnRpgSound');
 const runnerPickList = document.querySelector('#runnerPickList');
 const forgeHud = document.querySelector('#forgeHud');
 const runnerHud = document.querySelector('#runnerHud');
@@ -170,6 +266,11 @@ function syncTouchUi() {
       ? '스와이프 레인 · 탭/위로 점프'
       : '←→ 레인 · Space 점프 · M 음소거 · Esc 종료';
   }
+  if (rpgHelp) {
+    rpgHelp.textContent = touch
+      ? '조이스틱 이동 · 드래그로 카메라 · 물약 버튼'
+      : 'WASD 이동 · Shift 달리기 · 드래그 카메라 · J 공격 · E 대화 · Q 물약 · Esc 종료';
+  }
 }
 
 syncTouchUi();
@@ -184,6 +285,9 @@ let loadGen = 0;
 let hiddenIds = loadHiddenIds();
 let runnerMode = false;
 let runnerCharacterId = null;
+let rpgMode = false;
+let rpgCharacterId = null;
+let rpgDialogueKey = -1;
 
 const world = createScene(canvas);
 const equip = new EquipController(world.scene, world.loader);
@@ -226,13 +330,103 @@ const runner = new RunnerGame(world, {
     }
   },
 });
-window.__armory = { world, equip, runner };
+const rpg = new RpgGame(world, runner.audio, {
+  onExit: () => leaveRpg(),
+  onMute: () => syncSoundButton(),
+  onLoading: (info) => {
+    if (!info?.label) {
+      rpgLoading.hidden = true;
+      return;
+    }
+    rpgLoading.hidden = false;
+    rpgLoadingText.textContent = info.label;
+    const ratio = info.total ? Math.min(1, info.loaded / info.total) : null;
+    rpgLoadFill.style.width = ratio == null ? '28%' : `${Math.round(ratio * 100)}%`;
+  },
+  onNotice: (text) => {
+    rpgNotice.hidden = !text;
+    rpgNotice.textContent = text || '';
+    clearTimeout(rpgNotice._timer);
+    if (text) {
+      rpgNotice._timer = setTimeout(() => {
+        rpgNotice.hidden = true;
+      }, 3200);
+    }
+  },
+  onHud: (info) => {
+    rpgHpLabel.textContent = `체력 ${info.hp}`;
+    rpgHpFill.style.width = `${info.hpPct}%`;
+    rpgMeta.textContent = `Lv.${info.level || 1} · 금화 ${info.gold || 0} · 물약 ${info.potions || 0}`;
+    rpgQuest.textContent = info.questText;
+    if (info.won && rpgReward) rpgReward.textContent = info.reward || '';
+    drawRpgMap(info);
+    rpgPrompt.hidden = !info.prompt;
+    rpgPrompt.textContent = info.prompt || '';
+    rpgPause.hidden = !info.paused || info.won;
+    rpgWin.hidden = !info.won;
+    if (info.dialogueKey !== rpgDialogueKey) {
+      rpgDialogueKey = info.dialogueKey;
+      renderRpgDialogue(info.dialogue);
+    }
+  },
+});
+window.__armory = { world, equip, runner, rpg };
+
+function drawRpgMap(info) {
+  if (!rpgMap) return;
+  const ctx = rpgMap.getContext('2d');
+  const size = rpgMap.width;
+  ctx.clearRect(0, 0, size, size);
+  ctx.fillStyle = 'rgba(16, 22, 16, 0.8)';
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = 'rgba(212, 180, 90, 0.55)';
+  ctx.strokeRect(1, 1, size - 2, size - 2);
+  const scale = size / 30;
+  const px = info.x || 0;
+  const pz = info.z || 0;
+  for (const blip of info.blips || []) {
+    const x = size / 2 + (blip.x - px) * scale;
+    const y = size / 2 + (blip.z - pz) * scale;
+    ctx.fillStyle = blip.color || '#fff';
+    ctx.beginPath();
+    ctx.arc(x, y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function renderRpgDialogue(dialogue) {
+  clearInterval(rpgDialogText._typer);
+  if (!dialogue) {
+    rpgDialog.hidden = true;
+    rpgChoices.innerHTML = '';
+    return;
+  }
+  rpgDialog.hidden = false;
+  rpgSpeaker.textContent = dialogue.speaker;
+  rpgPortrait.textContent = (dialogue.speaker || '이').slice(0, 1);
+  const full = dialogue.text || '';
+  let index = 0;
+  rpgDialogText.textContent = '';
+  rpgDialogText._typer = setInterval(() => {
+    index += 1;
+    rpgDialogText.textContent = full.slice(0, index);
+    if (index >= full.length) clearInterval(rpgDialogText._typer);
+  }, 16);
+  rpgChoices.innerHTML = dialogue.choices
+    .map((label, indexChoice) => `<button class="rpg-choice" type="button" data-rpg-choice="${indexChoice}">${label}</button>`)
+    .join('');
+}
 
 function syncSoundButton() {
   const muted = runner.audio.muted;
-  btnRunnerSound.textContent = muted ? '🔇' : '🔊';
-  btnRunnerSound.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
-  btnRunnerSound.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  const label = muted ? '소리 켜기' : '소리 끄기';
+  const icon = muted ? '🔇' : '🔊';
+  for (const btn of [btnRunnerSound, btnRpgSound]) {
+    if (!btn) continue;
+    btn.textContent = icon;
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+  }
 }
 
 syncSoundButton();
@@ -514,14 +708,14 @@ armorList.addEventListener('click', (e) => {
 });
 
 document.querySelector('#btnUnequip').addEventListener('click', () => {
-  if (busy || runnerMode) return;
+  if (busy || runnerMode || rpgMode) return;
   withBusy('슬롯 해제…', async () => {
     equip.unequip(activeSlot);
   });
 });
 
 document.querySelector('#btnClear').addEventListener('click', () => {
-  if (busy || runnerMode) return;
+  if (busy || runnerMode || rpgMode) return;
   withBusy('전부 해제…', async () => {
     equip.clearAllArmor();
   });
@@ -534,7 +728,7 @@ btnRestoreAll.addEventListener('click', () => {
 });
 
 function openRunnerPicker() {
-  if (busy || runnerMode) return;
+  if (busy || runnerMode || rpgMode) return;
   const list = sortByWeight(runnableCharacters(hiddenIds));
   if (list.length === 0) {
     setStatus('달리기 가능한 캐릭터가 없습니다', true);
@@ -612,7 +806,137 @@ async function restartRunner() {
   await enterRunner(runnerCharacterId);
 }
 
+function openRpgPicker() {
+  if (busy || runnerMode || rpgMode) return;
+  const list = sortByWeight(runnableCharacters(hiddenIds));
+  if (list.length === 0) {
+    setStatus('RPG에 쓸 캐릭터가 없습니다', true);
+    return;
+  }
+  rpgPickList.innerHTML = list
+    .map(
+      (c) => `
+    <button class="runner-pick-btn" data-rpg-id="${c.id}" type="button">
+      ${c.name}
+      <small>${c.source}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small>
+    </button>`,
+    )
+    .join('');
+  rpgModal.hidden = false;
+}
+
+function closeRpgPicker() {
+  rpgModal.hidden = true;
+}
+
+async function enterRpg(characterId) {
+  const character = getCharacter(characterId);
+  if (!character || runnerMode) return;
+  runner.audio.primeFromGesture();
+  closeRpgPicker();
+  busy = true;
+  setStatus(`${character.name} 으로 골짜기에 들어가는 중…`);
+  try {
+    rpgCharacterId = characterId;
+    if (equip.root) equip.root.visible = false;
+    forgeHud.hidden = true;
+    rpgHud.hidden = false;
+    rpgPause.hidden = true;
+    rpgWin.hidden = true;
+    rpgDialog.hidden = true;
+    rpgNotice.hidden = true;
+    rpgLoading.hidden = false;
+    rpgLoadingText.textContent = '골짜기를 띄우는 중…';
+    rpgLoadFill.style.width = '12%';
+    rpgDialogueKey = -1;
+    document.body.classList.add('rpg-mode');
+    rpgMode = true;
+    syncTouchUi();
+    world.resize();
+    await rpg.start(character, equip.getLoadout(character.id));
+    if (!rpgMode || !rpg.active) return;
+    world.resize();
+    setStatus(isTouchUi() ? 'RPG 중 · 종료 버튼으로 나감' : 'RPG 중 · Esc 종료');
+  } catch (err) {
+    console.error(err);
+    setStatus(err?.message ?? 'RPG 시작 실패', true);
+    leaveRpg();
+  } finally {
+    busy = false;
+  }
+}
+
+function leaveRpg() {
+  runner.audio.onRunStop();
+  if (rpg.active) rpg.stop(false);
+  rpgMode = false;
+  document.body.classList.remove('rpg-mode');
+  rpgHud.hidden = true;
+  rpgPause.hidden = true;
+  rpgWin.hidden = true;
+  rpgDialog.hidden = true;
+  rpgLoading.hidden = true;
+  rpgNotice.hidden = true;
+  forgeHud.hidden = false;
+  if (equip.root) equip.root.visible = true;
+  world.controls.enabled = true;
+  world.resize();
+  setStatus('대장간 모드');
+}
+
 document.querySelector('#btnRunner').addEventListener('click', () => openRunnerPicker());
+document.querySelector('#btnRpg').addEventListener('click', () => openRpgPicker());
+document.querySelector('#btnRpgCancel').addEventListener('click', () => closeRpgPicker());
+document.querySelector('#btnRpgExit').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRpg();
+});
+document.querySelector('#btnRpgLeave').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRpg();
+});
+document.querySelector('#btnRpgWinExit').addEventListener('click', () => {
+  runner.audio.play('button');
+  leaveRpg();
+});
+document.querySelector('#btnRpgResume').addEventListener('click', () => {
+  runner.audio.play('button');
+  if (rpg.paused) rpg.togglePause();
+});
+document.querySelector('#btnRpgPause').addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.play('button');
+  rpg.togglePause();
+});
+const bindRpgPress = (selector, action) => {
+  const button = document.querySelector(selector);
+  button.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    action();
+  });
+};
+bindRpgPress('#btnRpgAttack', () => rpg.attack());
+bindRpgPress('#btnRpgTalk', () => rpg.interact());
+bindRpgPress('#btnRpgPotion', () => rpg.usePotion());
+btnRpgSound.addEventListener('click', () => {
+  runner.audio.primeFromGesture();
+  runner.audio.toggle();
+  syncSoundButton();
+});
+rpgPickList.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-rpg-id]');
+  if (!btn) return;
+  enterRpg(btn.dataset.rpgId);
+});
+rpgChoices.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-rpg-choice]');
+  if (!btn) return;
+  runner.audio.play('button');
+  rpg.choose(Number(btn.dataset.rpgChoice));
+});
+rpgModal.addEventListener('click', (event) => {
+  if (event.target === rpgModal) closeRpgPicker();
+});
 document.querySelector('#btnRunnerCancel').addEventListener('click', () => closeRunnerPicker());
 document.querySelector('#btnRunnerExit').addEventListener('click', () => {
   runner.audio.play('button');
@@ -650,6 +974,7 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = world.clock.getDelta();
   if (runnerMode) runner.update(delta);
+  else if (rpgMode) rpg.update(delta);
   else equip.update(delta);
   world.renderFrame();
 }

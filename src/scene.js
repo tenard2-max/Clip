@@ -21,6 +21,13 @@ function prefersMobileGpu() {
   return Boolean(coarse || narrow);
 }
 
+/** 폰에서 RPG를 열면 해상도를 1로 낮춘다. 상한은 항상 2. */
+function pixelRatioCap() {
+  const rpg = document.body?.classList.contains('rpg-mode');
+  if (rpg && prefersMobileGpu()) return 1;
+  return 2;
+}
+
 /**
  * Three.js 씬·카메라·조명·후처리·로더를 초기화한다.
  * 금속 갑옷용 스튜디오 IBL + 미세 블룸으로 반사 하이라이트를 살린다.
@@ -33,7 +40,7 @@ export function createScene(canvas) {
     alpha: false,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap()));
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -151,7 +158,7 @@ export function createScene(canvas) {
     if (width === 0 || height === 0) return;
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelRatioCap()));
     renderer.setSize(width, height, false);
     composer.setSize(width, height);
     bloom?.setSize(width, height);

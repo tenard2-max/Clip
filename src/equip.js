@@ -462,4 +462,10 @@ export class EquipController {
   getEquippedSnapshot() {
     return { ...this.equipped };
   }
+
+  /** 그 캐릭터에 저장해 둔 장착. 지금 보고 있는 인물이면 화면의 세트를 쓴다. */
+  getLoadout(characterId) {
+    if (!characterId || characterId === this.characterId) return { ...this.equipped };
+    return { ...(this.loadouts.get(characterId) ?? emptyLoadout()) };
+  }
 }
