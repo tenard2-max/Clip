@@ -2,8 +2,13 @@ import { publicAsset } from './catalog.js';
 import { readArcherSettings } from './archer/settings.js';
 
 const MUTE_KEY = 'armory-runner-muted';
-/** 활쟁이 효과음 슬라이더 100%가 이전 100%의 3배가 되게 한다. */
-const SFX_BASE = 0.42 * 3;
+/**
+ * 효과음 버스만 키운다. BGM 은 그대로 0.42 다.
+ * 처음 0.42 에서 한 번 3배(1.26)였고, 그래도 작아서 그 게인을 다시 3배(3.78)로 올린다.
+ */
+const SFX_BASE = 0.42 * 3 * 3;
+/** 이번 3배에 맞춰 리미터 문턱만 올린다. 이전 -12dB 가 추가 게인을 눌러 소리를 죽였다. */
+const SFX_LIMIT_DB = -12 + 20 * Math.log10(3);
 const BGM_URL = () => publicAsset('audio/runner-bgm.mp3');
 
 function readMuted() {
@@ -164,7 +169,7 @@ export class RunnerAudio {
       this.sfx = this.ctx.createGain();
       this.sfx.gain.value = this.#sfxGain();
       this.sfxLimiter = this.ctx.createDynamicsCompressor();
-      this.sfxLimiter.threshold.value = -12;
+      this.sfxLimiter.threshold.value = SFX_LIMIT_DB;
       this.sfxLimiter.knee.value = 8;
       this.sfxLimiter.ratio.value = 16;
       this.sfxLimiter.attack.value = 0.002;
