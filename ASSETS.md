@@ -26,6 +26,8 @@
 |------|-----|
 | Grab3D | https://grab3d.com/ |
 | Quaternius | https://quaternius.com/ |
+
+Animated Woman 팩(2017, CC0)의 로우폴리·스무스 여성은 대기·걷기·달리기·점프·펀치·사망 클립이 들어 있다. `public/models/characters/quaternius/animated-woman.glb`, `animated-woman-smooth.glb`.
 | vibeassets | https://vibeassets.io/ |
 | Vuena | https://github.com/Vuena/free-low-poly-characters-cc0 |
 | Kenney | https://kenney.nl/ |

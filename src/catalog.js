@@ -72,6 +72,8 @@ export const CHARACTERS = [
   { id: 'q_pirate', name: '해적 (LP)', file: 'quaternius/pirate-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
   { id: 'q_ninja', name: '닌자 (LP)', file: 'quaternius/ninja-male.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
   { id: 'q_kimono', name: '기모노 (LP)', file: 'quaternius/kimono-female.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: '로우폴리' },
+  { id: 'q_awoman', name: '애니 여성', file: 'quaternius/animated-woman.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: 'CC0 · 대기·걷기·달리기' },
+  { id: 'q_awoman_s', name: '애니 여성 (스무스)', file: 'quaternius/animated-woman-smooth.glb', style: 'stylized', sourceId: 'quaternius', source: 'Quaternius', note: 'CC0 · 대기·걷기·달리기' },
 
   // vibeassets
   { id: 'v_gothic', name: '고딕 플레이트 기사', file: 'vibe/gothic_knight.glb', style: 'cinematic', sourceId: 'vibeassets', source: 'vibeassets', note: '시네마틱' },
