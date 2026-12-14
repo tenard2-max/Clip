@@ -679,7 +679,7 @@ function renderStyleTabs() {
 }
 
 function portraitMarkup(id) {
-  return `<img class="pick-portrait" src="${portraitUrl(id)}" alt="" width="112" height="144" decoding="async" />`;
+  return `<img class="pick-portrait" src="${portraitUrl(id)}" alt="" width="112" height="144" decoding="async" onerror="this.remove()" />`;
 }
 
 function renderSourceTabs() {
