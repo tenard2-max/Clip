@@ -32,7 +32,7 @@ export const UPGRADE_DEFS = [
   { id: 'speed', name: '가벼운 발', desc: '발걸음이 빨라집니다' },
   { id: 'damage', name: '강한 활', desc: '화살 피해가 오릅니다' },
   { id: 'leech', name: '피흡 화살', desc: '가한 피해의 일부를 체력으로 되돌립니다' },
-  { id: 'range', name: '사거리 증가', desc: '동시에 날 수 있는 화살이 하나 늘어 사거리를 지킵니다' },
+  { id: 'range', name: '사거리 증가', desc: '화살이 2m 더 날고, 동시에 날 수 있는 화살이 하나 늘어납니다' },
 ];
 
 const KIND = {
@@ -143,16 +143,18 @@ export function leechFraction(stacks) {
   return 1 - Math.exp(-n * 0.055);
 }
 
-/** 예전 1.7초의 절반. 스택이 늘어도 비행 시간은 그대로다. */
+/** 예전 1.7초의 절반. 사거리 1스택마다 2m, 즉 0.1초가 더 난다. */
 export const BASE_ARROW_LIFE = 0.85;
 export const RANGE_ARROW_SPEED = 20;
+const RANGE_METERS_PER_STACK = 2;
 
-export function arrowLifetime() {
-  return BASE_ARROW_LIFE;
+export function arrowLifetime(stacks = 0) {
+  const extra = Math.max(0, stacks | 0) * (RANGE_METERS_PER_STACK / RANGE_ARROW_SPEED);
+  return BASE_ARROW_LIFE + extra;
 }
 
-export function arrowRange() {
-  return BASE_ARROW_LIFE * RANGE_ARROW_SPEED;
+export function arrowRange(stacks = 0) {
+  return arrowLifetime(stacks) * RANGE_ARROW_SPEED;
 }
 
 /** 사거리 스택마다 동시에 날릴 수 있는 화살 메쉬가 하나 늘어난다. */
@@ -217,7 +219,7 @@ export function currentText(run, id) {
     return stack ? `현재 x${stack} · 피해의 ${round1(leechFraction(stack) * 100)}% 회복` : '현재 피흡 없음';
   }
   if (id === 'range') {
-    return `현재 x${stack} · 사거리 ${Math.round(arrowRange())}m · 화살 +${arrowPoolBonus(stack)}`;
+    return `현재 x${stack} · 사거리 ${Math.round(arrowRange(stack))}m · 화살 +${arrowPoolBonus(stack)}`;
   }
   return '';
 }
@@ -249,7 +251,7 @@ export function nextText(run, id) {
   if (id === 'damage') return `다음 x${next}: 화살 피해 ${Math.round(arrowDamage({ ...run, damage: next }))}`;
   if (id === 'leech') return `다음 x${next}: 피해의 ${round1(leechFraction(next) * 100)}% 회복`;
   if (id === 'range') {
-    return `다음 x${next}: 사거리 ${Math.round(arrowRange())}m · 화살 +${arrowPoolBonus(next)}`;
+    return `다음 x${next}: 사거리 ${Math.round(arrowRange(next))}m · 화살 +${arrowPoolBonus(next)}`;
   }
   return '';
 }

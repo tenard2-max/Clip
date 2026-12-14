@@ -153,8 +153,11 @@ test('스테이지 체력 증가는 0.1 단위이고 기본은 +0.5다', () => {
 test('피흡과 사거리는 스택마다 오르고, 겹친 화살 색이 바뀐다', () => {
   assert.ok(leechFraction(2) > leechFraction(1));
   assert.ok(leechFraction(40) < 1);
-  assert.equal(arrowRange(), 17);
-  assert.equal(arrowLifetime(), 0.85);
+  assert.equal(arrowRange(0), 17);
+  assert.equal(arrowRange(1), 19);
+  assert.equal(arrowRange(3), 23);
+  assert.equal(arrowLifetime(0), 0.85);
+  assert.equal(arrowLifetime(2), 1.05);
   assert.equal(arrowPoolBonus(0), 0);
   assert.equal(arrowPoolBonus(3), 3);
   assert.equal(overlapColorHex(2), 0x3ddc6a);
