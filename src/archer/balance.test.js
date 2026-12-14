@@ -6,6 +6,9 @@ import {
   MIN_FIRE_INTERVAL,
   applyUpgrade,
   arrowDamage,
+  arrowPoolBonus,
+  attackPower,
+  MAX_FIRERATE,
   burnProfile,
   createRun,
   currentText,
@@ -78,7 +81,7 @@ test('강화는 피해·연사·체력에 반영되고 상한 없이 쌓인다',
   healed.hp = 40;
   const note = applyUpgrade(healed, 'heal');
   applyUpgrade(run, 'maxhp');
-  assert.equal(arrowDamage(run), 15);
+  assert.equal(arrowDamage(run), 13);
   assert.ok(fireStats(run).interval < before);
   assert.ok(healed.hp > 40);
   assert.match(note.desc, /체력/);
@@ -96,11 +99,13 @@ test('화염과 관통은 스택마다 세지고, 연사 초과분은 피해가 
   assert.ok(strong.dps > weak.dps);
   assert.ok(strong.duration > weak.duration);
   const run = createRun();
-  run.firerate = 80;
+  run.firerate = MAX_FIRERATE;
   const stats = fireStats(run);
   assert.ok(stats.interval >= MIN_FIRE_INTERVAL - 1e-9);
   assert.ok(stats.tempoBonus > 1);
-  assert.ok(stats.damage > arrowDamage(run));
+  run.pierce = 3;
+  assert.equal(arrowDamage(run), 14);
+  assert.ok(stats.damage > 11);
 });
 
 test('다중 사격 15발은 12발만 보이고 3발이 겹친다', () => {
@@ -119,7 +124,7 @@ test('다중 사격 15발은 12발만 보이고 3발이 겹친다', () => {
   const stacked = grantDebugStacks(createRun());
   assert.match(currentText(stacked, 'multishot'), /x14/);
   assert.match(currentText(stacked, 'burn'), /x3/);
-  assert.match(nextText(stacked, 'pierce'), /3명/);
+  assert.match(nextText(stacked, 'pierce'), /피해 \+3/);
   assert.match(nextText(stacked, 'multishot'), /12\+4 겹침/);
   assert.match(currentText(stacked, 'leech'), /피흡|%/);
   assert.match(nextText(stacked, 'range'), /사거리/);
@@ -148,8 +153,10 @@ test('스테이지 체력 증가는 0.1 단위이고 기본은 +0.5다', () => {
 test('피흡과 사거리는 스택마다 오르고, 겹친 화살 색이 바뀐다', () => {
   assert.ok(leechFraction(2) > leechFraction(1));
   assert.ok(leechFraction(40) < 1);
-  assert.ok(arrowRange(2) > arrowRange(0));
-  assert.equal(arrowLifetime(80), 8);
+  assert.equal(arrowRange(), 17);
+  assert.equal(arrowLifetime(), 0.85);
+  assert.equal(arrowPoolBonus(0), 0);
+  assert.equal(arrowPoolBonus(3), 3);
   assert.equal(overlapColorHex(2), 0x3ddc6a);
   assert.equal(overlapColorHex(3), 0x3aa0ff);
   assert.equal(overlapColorHex(4), 0xb46bff);
@@ -157,4 +164,35 @@ test('피흡과 사거리는 스택마다 오르고, 겹친 화살 색이 바뀐
   assert.equal(overlapColorHex(6), 0xf0c14a);
   assert.equal(overlapColorHex(9), overlapColorHex(6));
   assert.equal(overlapColorHex(1), null);
+});
+
+test('공속은 40에서 멈추고 다발·관통·공속은 덜 나온다', () => {
+  const run = createRun();
+  for (let i = 0; i < MAX_FIRERATE + 5; i += 1) applyUpgrade(run, 'firerate');
+  assert.equal(run.firerate, MAX_FIRERATE);
+  for (let i = 0; i < 30; i += 1) {
+    assert.ok(pickUpgrades(run, Math.random).every((item) => item.id !== 'firerate'));
+  }
+  const rng = (() => {
+    let seed = 7;
+    return () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  })();
+  const counts = { firerate: 0, multishot: 0, pierce: 0, damage: 0 };
+  const fresh = createRun();
+  for (let i = 0; i < 2000; i += 1) {
+    for (const item of pickUpgrades(fresh, rng)) {
+      if (item.id in counts) counts[item.id] += 1;
+    }
+  }
+  assert.ok(counts.firerate < counts.damage * 0.4);
+  assert.ok(counts.pierce < counts.damage * 0.4);
+  assert.ok(counts.multishot < counts.damage * 0.75);
+  assert.ok(counts.multishot > counts.firerate);
+  const powered = createRun();
+  applyUpgrade(powered, 'damage');
+  applyUpgrade(powered, 'pierce');
+  assert.ok(attackPower(powered) > attackPower(createRun()));
 });
