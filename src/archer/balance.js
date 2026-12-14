@@ -9,9 +9,22 @@ export const VISUAL_ARROWS = 12;
 /** 연사 간격 하한. 더 빠른 스택은 피해 배율로 넘긴다. */
 export const MIN_FIRE_INTERVAL = 1 / 24;
 
+/** 빠른 시위 스택 상한. 채우면 선택지에서 빠진다. */
+export const MAX_FIRERATE = 40;
+
+/** 강한 활 1스택당 추가 피해. 이전 4의 절반. */
+export const DAMAGE_PER_STACK = 2;
+
+/** 기본 선택 가중치 1 대비 등장 비율. */
+const UPGRADE_WEIGHT = {
+  firerate: 1 / 5,
+  multishot: 1 / 2,
+  pierce: 1 / 5,
+};
+
 export const UPGRADE_DEFS = [
   { id: 'multishot', name: '다중 사격', desc: '화살이 부채꼴로 갈라집니다' },
-  { id: 'pierce', name: '관통', desc: '화살이 적을 그대로 통과합니다' },
+  { id: 'pierce', name: '관통', desc: '적을 통과하고, 관통마다 피해가 1 오릅니다' },
   { id: 'firerate', name: '빠른 시위', desc: '발사 간격이 짧아집니다' },
   { id: 'burn', name: '화염 화살', desc: '맞은 적이 더 오래, 더 세게 탑니다' },
   { id: 'heal', name: '응급 처치', desc: '체력을 크게 회복합니다' },
@@ -19,7 +32,7 @@ export const UPGRADE_DEFS = [
   { id: 'speed', name: '가벼운 발', desc: '발걸음이 빨라집니다' },
   { id: 'damage', name: '강한 활', desc: '화살 피해가 오릅니다' },
   { id: 'leech', name: '피흡 화살', desc: '가한 피해의 일부를 체력으로 되돌립니다' },
-  { id: 'range', name: '사거리 증가', desc: '화살이 더 멀리, 더 오래 날아갑니다' },
+  { id: 'range', name: '사거리 증가', desc: '화살이 2m 더 날고, 동시에 날 수 있는 화살이 하나 늘어납니다' },
 ];
 
 const KIND = {
@@ -62,7 +75,15 @@ export function grantDebugStacks(run) {
 }
 
 export function arrowDamage(run) {
-  return 11 + (run.damage || 0) * 4;
+  return 11 + (run.damage || 0) * DAMAGE_PER_STACK + (run.pierce || 0);
+}
+
+/** 한 번에 나가는 모든 화살의 초당 피해. */
+export function attackPower(run) {
+  const stats = fireStats(run);
+  const arrows = 1 + Math.max(0, run.multishot || 0);
+  if (!(stats.interval > 0)) return 0;
+  return (stats.damage * arrows) / stats.interval;
 }
 
 /**
@@ -122,17 +143,23 @@ export function leechFraction(stacks) {
   return 1 - Math.exp(-n * 0.055);
 }
 
-export const BASE_ARROW_LIFE = 1.7;
+/** 예전 1.7초의 절반. 사거리 1스택마다 2m, 즉 0.1초가 더 난다. */
+export const BASE_ARROW_LIFE = 0.85;
 export const RANGE_ARROW_SPEED = 20;
-const MAX_ARROW_LIFE = 8;
+const RANGE_METERS_PER_STACK = 2;
 
-export function arrowLifetime(stacks) {
-  const n = Math.max(0, stacks | 0);
-  return Math.min(MAX_ARROW_LIFE, BASE_ARROW_LIFE + n * 0.45);
+export function arrowLifetime(stacks = 0) {
+  const extra = Math.max(0, stacks | 0) * (RANGE_METERS_PER_STACK / RANGE_ARROW_SPEED);
+  return BASE_ARROW_LIFE + extra;
 }
 
-export function arrowRange(stacks) {
+export function arrowRange(stacks = 0) {
   return arrowLifetime(stacks) * RANGE_ARROW_SPEED;
+}
+
+/** 사거리 스택마다 동시에 날릴 수 있는 화살 메쉬가 하나 늘어난다. */
+export function arrowPoolBonus(stacks) {
+  return Math.max(0, stacks | 0);
 }
 
 export function moveSpeed(run) {
@@ -157,17 +184,6 @@ function rankOf(run, id) {
   return run[id] || 0;
 }
 
-function shuffle(list, rng) {
-  const bag = list.slice();
-  for (let i = bag.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    const swap = bag[i];
-    bag[i] = bag[j];
-    bag[j] = swap;
-  }
-  return bag;
-}
-
 function round1(value) {
   return Math.round(value * 10) / 10;
 }
@@ -183,7 +199,9 @@ export function currentText(run, id) {
     const overlap = plan.overlap > 0 ? ` · 화면 12발 (12+${plan.overlap} 겹침)` : '';
     return `현재 x${stack} · 화살 ${plan.total}발${overlap}`;
   }
-  if (id === 'pierce') return stack ? `현재 x${stack} · 추가 관통 ${stack}` : '현재 관통 없음';
+  if (id === 'pierce') {
+    return stack ? `현재 x${stack} · 관통 ${stack} · 피해 +${stack}` : '현재 관통 없음';
+  }
   if (id === 'burn') {
     const burn = burnProfile(stack);
     return burn ? `현재 x${stack} · 초당 ${round1(burn.dps)}, ${round1(burn.duration)}초` : '현재 화염 없음';
@@ -201,7 +219,7 @@ export function currentText(run, id) {
     return stack ? `현재 x${stack} · 피해의 ${round1(leechFraction(stack) * 100)}% 회복` : '현재 피흡 없음';
   }
   if (id === 'range') {
-    return `현재 x${stack} · 사거리 ${Math.round(arrowRange(stack))}m`;
+    return `현재 x${stack} · 사거리 ${Math.round(arrowRange(stack))}m · 화살 +${arrowPoolBonus(stack)}`;
   }
   return '';
 }
@@ -214,7 +232,7 @@ export function nextText(run, id) {
     const overlap = plan.overlap > 0 ? ` · (12+${plan.overlap} 겹침)` : '';
     return `다음 x${next}: 화살 ${plan.total}발${overlap}`;
   }
-  if (id === 'pierce') return `다음 x${next}: 적을 ${next}명 더 관통`;
+  if (id === 'pierce') return `다음 x${next}: 관통 ${next}, 피해 +${next}`;
   if (id === 'burn') {
     const burn = burnProfile(next);
     return `다음 x${next}: 초당 ${round1(burn.dps)}, ${round1(burn.duration)}초`;
@@ -233,24 +251,41 @@ export function nextText(run, id) {
   if (id === 'damage') return `다음 x${next}: 화살 피해 ${Math.round(arrowDamage({ ...run, damage: next }))}`;
   if (id === 'leech') return `다음 x${next}: 피해의 ${round1(leechFraction(next) * 100)}% 회복`;
   if (id === 'range') {
-    const meters = Math.round(arrowRange(next));
-    const capped = arrowLifetime(next) >= 8 ? ' (상한)' : '';
-    return `다음 x${next}: 사거리 ${meters}m${capped}`;
+    return `다음 x${next}: 사거리 ${Math.round(arrowRange(next))}m · 화살 +${arrowPoolBonus(next)}`;
   }
   return '';
 }
 
-/** 고를 수 있는 강화 3장. 체력이 가득이면 응급 처치는 빠지고, 나머지는 상한이 없다. */
+function upgradeWeight(id) {
+  return UPGRADE_WEIGHT[id] ?? 1;
+}
+
+function eligibleUpgrades(run) {
+  return UPGRADE_DEFS.filter((def) => {
+    if (def.id === 'heal' && run.hp >= run.maxHp - 0.5) return false;
+    if (def.id === 'firerate' && (run.firerate || 0) >= MAX_FIRERATE) return false;
+    return true;
+  });
+}
+
+/** 고를 수 있는 강화 3장. 공속·다발·관통은 더 드물고, 공속 40이면 빠진다. */
 export function pickUpgrades(run, rng = Math.random) {
-  const available = UPGRADE_DEFS.filter((def) => def.id !== 'heal' || run.hp < run.maxHp - 0.5);
-  const bag = shuffle(available, rng);
+  const pool = eligibleUpgrades(run);
   const picked = [];
-  for (const def of bag) {
-    if (picked.length >= 3) break;
-    if (picked.some((item) => item.id === def.id)) continue;
-    picked.push(def);
+  while (picked.length < 3 && pool.length) {
+    const total = pool.reduce((sum, def) => sum + upgradeWeight(def.id), 0);
+    let roll = rng() * total;
+    let index = pool.length - 1;
+    for (let i = 0; i < pool.length; i += 1) {
+      roll -= upgradeWeight(pool[i].id);
+      if (roll <= 0) {
+        index = i;
+        break;
+      }
+    }
+    picked.push(pool.splice(index, 1)[0]);
   }
-  return picked.slice(0, 3).map((def) => ({
+  return picked.map((def) => ({
     id: def.id,
     name: def.name,
     desc: def.desc,
@@ -269,6 +304,9 @@ export function applyUpgrade(run, id) {
     const before = run.hp;
     run.hp = Math.min(run.maxHp, run.hp + gain);
     return { name: def.name, desc: `체력 +${run.hp - before}` };
+  }
+  if (id === 'firerate' && (run.firerate || 0) >= MAX_FIRERATE) {
+    return { name: def.name, desc: '공속 상한' };
   }
   run[id] = (run[id] || 0) + 1;
   if (id === 'maxhp') {

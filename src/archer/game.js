@@ -10,7 +10,9 @@ import {
   ACTOR_SCALE,
   applyUpgrade,
   arrowLifetime,
+  arrowPoolBonus,
   arrowRange,
+  attackPower,
   burnProfile,
   createRun,
   fireStats,
@@ -1014,7 +1016,8 @@ export class ArcherGame {
   }
 
   #arrowPoolCap() {
-    return this.mobile ? ARROW_POOL_MOBILE : ARROW_POOL_DESKTOP;
+    const base = this.mobile ? ARROW_POOL_MOBILE : ARROW_POOL_DESKTOP;
+    return base + arrowPoolBonus(this.run?.range || 0);
   }
 
   #takeArrow(burning, overlap = 1) {
@@ -1802,6 +1805,7 @@ export class ArcherGame {
       offerKey: this.offerKey,
       touch: this.touchMode,
       stacks: stackHud(this.run),
+      attack: Math.round(attackPower(this.run)),
       mobSpeed: Math.round(mobPace(moveSpeed(this.run), this.wave, 'slime') * 10) / 10,
       playerSpeed: Math.round(moveSpeed(this.run) * 10) / 10,
     });
