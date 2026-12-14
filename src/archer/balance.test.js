@@ -3,6 +3,9 @@ import test from 'node:test';
 import { clampHpStep } from './settings.js';
 import {
   ACTOR_SCALE,
+  PC_ACTOR_SCALE,
+  actorScaleFor,
+  cameraZoomFromWheel,
   MIN_FIRE_INTERVAL,
   applyUpgrade,
   arrowDamage,
@@ -157,4 +160,15 @@ test('피흡과 사거리는 스택마다 오르고, 겹친 화살 색이 바뀐
   assert.equal(overlapColorHex(6), 0xf0c14a);
   assert.equal(overlapColorHex(9), overlapColorHex(6));
   assert.equal(overlapColorHex(1), null);
+});
+
+test('PC 캐릭터는 모바일의 2배이고 휠 줌은 0.5에서 2 사이다', () => {
+  assert.equal(actorScaleFor(true), ACTOR_SCALE);
+  assert.equal(actorScaleFor(false), PC_ACTOR_SCALE);
+  assert.equal(PC_ACTOR_SCALE, ACTOR_SCALE * 2);
+  assert.ok(cameraZoomFromWheel(1, 0) === 1);
+  assert.ok(cameraZoomFromWheel(1, 400) > 1);
+  assert.ok(cameraZoomFromWheel(1, -400) < 1);
+  assert.equal(cameraZoomFromWheel(1, 100000), 2);
+  assert.equal(cameraZoomFromWheel(1, -100000), 0.5);
 });

@@ -1,7 +1,43 @@
 /** 활쟁이 웨이브·강화. Three 없이 순수 함수만 둔다. */
 
-/** 플레이어와 적을 이전 크기의 1/3 로 둔다. */
+/** 플레이어와 적을 이전 크기의 1/3 로 둔다. 모바일·기본 크기. */
 export const ACTOR_SCALE = 1 / 3;
+
+/** PC 아레나 캐릭터는 모바일의 2배(이전 크기의 2/3). */
+export const PC_ACTOR_SCALE = ACTOR_SCALE * 2;
+
+/** 터치·좁은 화면은 ACTOR_SCALE, 그 외는 PC_ACTOR_SCALE. */
+export function actorScaleFor(mobile) {
+  return mobile ? ACTOR_SCALE : PC_ACTOR_SCALE;
+}
+
+/** PC 카메라 거리 배율. 0.5는 2배 줌인, 2는 2배 줌아웃. */
+export const CAMERA_ZOOM_MIN = 0.5;
+export const CAMERA_ZOOM_MAX = 2;
+
+/** 휠 100px(마우스 한 칸)마다 거리가 약 12% 변한다. 양수는 줌아웃. */
+const WHEEL_ZOOM_PER_PIXEL = 0.00115;
+
+export function clampCameraZoom(zoom) {
+  const value = Number.isFinite(zoom) ? zoom : 1;
+  return Math.min(CAMERA_ZOOM_MAX, Math.max(CAMERA_ZOOM_MIN, value));
+}
+
+/**
+ * 플레이어까지의 기본 거리에 곱할 배율.
+ * 모바일은 항상 1이라 기존 거리를 유지한다.
+ */
+export function cameraDistanceScale(mobile, zoom) {
+  if (mobile) return 1;
+  return clampCameraZoom(zoom);
+}
+
+/** deltaY 가 0이 아니면 줌을 바꾸고, 0.5~2 밖으로 나가지 않는다. */
+export function cameraZoomFromWheel(zoom, deltaY) {
+  const current = clampCameraZoom(zoom);
+  if (!Number.isFinite(deltaY) || deltaY === 0) return current;
+  return clampCameraZoom(current * Math.exp(deltaY * WHEEL_ZOOM_PER_PIXEL));
+}
 
 /** 한 번에 메쉬로 그리는 부채꼴 화살 수. 넘는 발은 겹친다. */
 export const VISUAL_ARROWS = 12;
@@ -310,13 +346,14 @@ export function stackHud(run) {
   return items;
 }
 
-export function scaleKind(kind, hpMul = 1, speedMul = 1) {
+/** actorScale 을 생략하면 모바일 크기. PC 는 PC_ACTOR_SCALE 을 넘긴다. */
+export function scaleKind(kind, hpMul = 1, speedMul = 1, actorScale = ACTOR_SCALE) {
   const base = KIND[kind] || KIND.slime;
   return {
     kind: KIND[kind] ? kind : 'slime',
     hp: Math.max(1, Math.round(base.hp * hpMul)),
     speed: base.speed,
-    radius: base.radius * ACTOR_SCALE,
+    radius: base.radius * actorScale,
     damage: base.damage,
     score: base.score,
   };

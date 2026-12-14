@@ -445,6 +445,11 @@ export function characterUrl(file) {
   return publicAsset(`models/characters/${file}`);
 }
 
+/** 인게임 선택 화면에 쓰는 기본 초상. public/portraits/{id}.webp */
+export function portraitUrl(id) {
+  return publicAsset(`portraits/${id}.webp`);
+}
+
 export function armorUrl(file) {
   return publicAsset(`models/armor/${file}`);
 }
