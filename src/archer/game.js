@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { characterUrl } from '../catalog.js';
-import { cloneCharacter, disposeInstance, findSlotBone, isolateClone } from '../fit.js';
+import { cloneCharacter, disposeInstance, findSlotBone, isolateClone, visualBounds } from '../fit.js';
 import { loadGltf } from '../scene.js';
 import { mountLoadout } from '../rpg/armorMount.js';
 import { createAvatarAnim, fitRpgAvatar } from '../rpg/avatar.js';
@@ -154,6 +154,7 @@ export class ArcherGame {
     this.mobile = false;
     this.actorScale = actorScaleFor(true);
     this.cameraZoom = 1;
+    this.focusY = 0.55;
   }
 
   exit() {
@@ -308,6 +309,7 @@ export class ArcherGame {
     this.#buildBow();
     this.#usePlaceholder();
     this.#placeAvatar();
+    this.#syncFocus();
     this.#placeBow();
     this.world.controls.enabled = false;
     this.world.camera.far = 180;
@@ -1567,7 +1569,7 @@ export class ArcherGame {
     head.position.y = 1.52;
     group.add(body, head);
     group.scale.setScalar(this.actorScale);
-    this.root.add(group);
+    this.#showAvatar(group);
     this.avatar = group;
     this.fit = { footY: -0.27 * this.actorScale, baseYaw: 0, height: 1.8 * this.actorScale };
     this.anim = null;
@@ -1631,7 +1633,7 @@ export class ArcherGame {
       fit.height = (fit.height || 1.8) * this.actorScale;
       const old = this.root.getObjectByName('ArcherPlaceholder');
       if (old) this.root.remove(old);
-      this.root.add(model);
+      this.#showAvatar(model);
       this.avatar = model;
       this.anim = anim;
       this.fit = fit;
@@ -1639,6 +1641,7 @@ export class ArcherGame {
       this.loadedCharacterId = character.id;
       this.handBone = findSlotBone(model, 'weapon');
       this.#placeAvatar();
+      this.#syncFocus();
       this.#placeBow();
       this.hooks.onLoading?.({ label: '' });
       if (!anim.hasLocomotion) {
@@ -1687,11 +1690,42 @@ export class ArcherGame {
     }
   }
 
+  /**
+   * 아바타를 경기장 루트에 다시 붙이고 스킨 프러스텀 컬링으로 사라지지 않게 한다.
+   * 장비 장착이 몸을 숨기는 일은 이 다음 단계에서만 한다.
+   */
+  #showAvatar(model) {
+    if (!model) return;
+    this.root.visible = true;
+    if (model.parent !== this.root) this.root.add(model);
+    model.visible = true;
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.visible = true;
+      obj.frustumCulled = false;
+    });
+  }
+
   #placeAvatar() {
     if (!this.avatar) return;
+    if (this.avatar.parent !== this.root) this.#showAvatar(this.avatar);
     const bob = this.anim?.bob ?? (this.placeholder ? Math.sin(performance.now() / 160) * 0.03 : 0);
     this.avatar.position.set(this.position.x, this.position.y + (this.fit?.footY ?? 0) + bob, this.position.z);
     this.avatar.rotation.y = (this.fit?.baseYaw ?? 0) + this.facing;
+  }
+
+  /** 발은 바닥에 두고, 시선 높이만 겉모습 중심(몸통)으로 잡는다. */
+  #syncFocus() {
+    const fallback = Math.max(0.2, (this.fit?.height || 1.2) * 0.5);
+    const avatar = this.avatar;
+    if (!avatar) {
+      this.focusY = fallback;
+      return;
+    }
+    const { box } = visualBounds(avatar);
+    const mid = (box.min.y + box.max.y) * 0.5;
+    const offset = mid - this.position.y;
+    this.focusY = Number.isFinite(offset) && offset > 0.05 && offset < 8 ? offset : fallback;
   }
 
   #updateCamera(dt) {
@@ -1708,14 +1742,16 @@ export class ArcherGame {
     const back = portrait ? 7.8 : 10.4;
     const height = portrait ? 6.6 : 7.4;
     const side = portrait ? 0.35 : 0.6;
-    // 추적은 그대로 두고, PC 에서만 캐릭터까지의 거리에 줌을 곱한다.
+    const focusY = Number.isFinite(this.focusY) ? this.focusY : height * 0.08;
+    // 줌은 발밑이 아니라 몸통 중심을 기준으로 거리를 곱한다.
+    // zoom 1 일 때 카메라 위치는 예전과 같고, 시선만 몸통에 둔다.
     const zoom = cameraDistanceScale(this.mobile, this.cameraZoom);
+    this._look.set(this.position.x, this.position.y + focusY, this.position.z);
     this._camWant.set(
-      this.position.x + side * zoom,
-      this.position.y + height * zoom,
-      this.position.z + back * zoom,
+      this._look.x + side * zoom,
+      this._look.y + (height - focusY) * zoom,
+      this._look.z + back * zoom,
     );
-    this._look.set(this.position.x, this.position.y + 0.28, this.position.z - (portrait ? 0.25 : 0.2));
     if (!this._camSnap) {
       camera.position.copy(this._camWant);
       this._camSnap = true;

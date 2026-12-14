@@ -42,8 +42,11 @@ export async function mountLoadout({ loader, parent, model, loadout, signal, hei
   const zAxis = new THREE.Vector3();
   const basis = new THREE.Matrix4();
   let mounted = 0;
+  const hiddenBodies = [];
 
   const fail = () => {
+    for (const mesh of hiddenBodies) mesh.visible = true;
+    hiddenBodies.length = 0;
     for (const object of owned) disposeTree(object);
     followers.length = 0;
   };
@@ -66,8 +69,9 @@ export async function mountLoadout({ loader, parent, model, loadout, signal, hei
       }
       const prop = gltf.scene;
       if (item.mode === 'outfit') {
+        const bodyMeshes = [];
         model.traverse((obj) => {
-          if (obj.isMesh) obj.visible = false;
+          if (obj.isMesh) bodyMeshes.push(obj);
         });
         prop.position.set(0, 0, 0);
         prop.rotation.set(0, 0, 0);
@@ -83,6 +87,10 @@ export async function mountLoadout({ loader, parent, model, loadout, signal, hei
         prop.position.y -= grounded.min.y;
         model.add(prop);
         owned.push(prop);
+        for (const mesh of bodyMeshes) {
+          mesh.visible = false;
+          hiddenBodies.push(mesh);
+        }
         mounted += 1;
         continue;
       }
