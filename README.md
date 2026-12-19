@@ -17,6 +17,11 @@ npm run dev
 
 브라우저에서 표시되는 주소(기본 `http://localhost:5173`)로 접속합니다.
 
+Windows에서는 더블클릭으로도 실행할 수 있습니다.
+
+- `run.bat` — 첫 실행 시 `npm install` 후 개발 서버를 띄우고 브라우저를 엽니다.
+- `run_picker.bat` — 캐릭터 피커(Streamlit, `http://localhost:8501`)를 실행합니다. streamlit이 없으면 자동 설치합니다.
+
 ## 조작
 
 - 왼쪽: 인물·갑옷 슬롯 선택

@@ -11,7 +11,7 @@ PICKER = Path(__file__).resolve().parent
 ADDED_PATH = PICKER / "added.json"
 CATALOG = ROOT / "src" / "catalog.js"
 CHARS_DIR = ROOT / "public" / "models" / "characters"
-MIN_BYTES = 2 * 1024 * 1024
+MIN_BYTES = 5 * 1024 * 1024
 
 UA = {
     "User-Agent": (
@@ -122,8 +122,8 @@ def add_candidate(candidate: dict) -> dict:
     )
 
     char_id = f"pick_{source_id}_{safe.replace('-', '_')}"[:64]
-    note = f"피커 {candidate.get('sizeMB', round(size/1024/1024, 2))}MB"
-    # escape quotes in name
+    anim = " · 애니" if candidate.get("animated") else ""
+    note = f"피커 {candidate.get('sizeMB', round(size/1024/1024, 2))}MB{anim}"
     name = candidate["name"].replace("'", "’")
 
     _ensure_source_in_catalog(source_id)
@@ -139,6 +139,17 @@ def add_candidate(candidate: dict) -> dict:
         }
     )
 
+    # 메인 앱이 피커 탭에서 바로 보이도록 기본 힌트 파일
+    hint = PICKER / "last_added.json"
+    hint.write_text(
+        json.dumps(
+            {"catalogId": char_id, "file": rel.replace("\\", "/"), "name": name},
+            ensure_ascii=False,
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
     data = load_added()
     ids = set(data.get("ids", []))
     ids.add(cid)
@@ -146,10 +157,11 @@ def add_candidate(candidate: dict) -> dict:
     data.setdefault("files", {})[cid] = rel.replace("\\", "/")
     save_added(data)
 
+    mb = round(size / 1024 / 1024, 2)
     return {
         "ok": True,
         "skipped": False,
-        "message": f"추가 완료 ({round(size/1024/1024, 2)} MB)",
+        "message": f"메인 카탈로그에 등록됨 ({mb} MB) · Armory Forge에서「피커추가」탭 확인",
         "file": rel.replace("\\", "/"),
         "catalogId": char_id,
     }
