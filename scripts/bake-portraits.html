@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>portrait bake</title>
+  </head>
+  <body>
+    <canvas id="c" width="280" height="360"></canvas>
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+      import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+      import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+      import { cloneCharacter, faceDirectionXZ, visualBounds, yawToFace } from '/src/fit.js';
+      import { enhanceMaterials } from '/src/materials.js';
+
+      const canvas = document.querySelector('#c');
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: false,
+        preserveDrawingBuffer: true,
+      });
+      renderer.setSize(280, 360, false);
+      renderer.setPixelRatio(1);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      renderer.setClearColor(0x121018, 1);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x121018);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environmentIntensity = 0.7;
+
+      scene.add(new THREE.HemisphereLight(0xfff0dd, 0x2a2438, 0.55));
+      const key = new THREE.DirectionalLight(0xffe2c4, 1.15);
+      key.position.set(1.6, 2.4, 2.2);
+      scene.add(key);
+      const fill = new THREE.DirectionalLight(0x9ec8ff, 0.35);
+      fill.position.set(-2.2, 1.2, 1.4);
+      scene.add(fill);
+
+      const camera = new THREE.PerspectiveCamera(32, 280 / 360, 0.05, 50);
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('/draco/');
+      loader.setDRACOLoader(draco);
+
+      function disposeObject(root) {
+        root.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          const mats = obj.material ? [].concat(obj.material) : [];
+          for (const mat of mats) mat.dispose?.();
+        });
+      }
+
+      function fitFront(model) {
+        model.rotation.set(0, 0, 0);
+        model.position.set(0, 0, 0);
+        model.updateMatrixWorld(true);
+        let { box } = visualBounds(model);
+        let height = box.getSize(new THREE.Vector3()).y;
+        if (!(height > 0.05) || !Number.isFinite(height)) height = 1.8;
+        const factor = 1.8 / height;
+        if (factor > 0 && factor < 800 && Math.abs(factor - 1) > 0.02) {
+          model.scale.multiplyScalar(factor);
+        }
+        model.updateMatrixWorld(true);
+        ({ box } = visualBounds(model));
+        if (Number.isFinite(box.min.y)) model.position.y -= box.min.y;
+        const face = faceDirectionXZ(model);
+        model.rotation.y = yawToFace(face, true);
+        model.updateMatrixWorld(true);
+        ({ box } = visualBounds(model));
+        if (Number.isFinite(box.min.y) && Math.abs(box.min.y) > 0.02) {
+          model.position.y -= box.min.y;
+          model.updateMatrixWorld(true);
+          ({ box } = visualBounds(model));
+        }
+        return box;
+      }
+
+      function frame(box) {
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const vFov = THREE.MathUtils.degToRad(camera.fov);
+        const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+        const margin = 1.22;
+        const distY = (Math.max(size.y, 0.2) * 0.5 * margin) / Math.tan(vFov / 2);
+        const distX = (Math.max(size.x, 0.2) * 0.5 * margin) / Math.tan(hFov / 2);
+        const dist = Math.max(distY, distX, 1.2);
+        camera.position.set(center.x, center.y + size.y * 0.02, center.z + dist);
+        camera.near = Math.max(0.01, dist / 80);
+        camera.far = dist + size.z + 20;
+        camera.lookAt(center.x, center.y, center.z);
+        camera.updateProjectionMatrix();
+      }
+
+      window.renderPortrait = async (url) => {
+        const gltf = await loader.loadAsync(url);
+        const model = cloneCharacter(gltf.scene);
+        enhanceMaterials(model, { role: 'character' });
+        if (gltf.animations?.length) {
+          const clip =
+            gltf.animations.find((item) => /idle/i.test(item.name)) ??
+            gltf.animations.find((item) => !/walk|run|death|attack/i.test(item.name)) ??
+            gltf.animations[0];
+          const mixer = new THREE.AnimationMixer(model);
+          mixer.clipAction(clip).play();
+          mixer.update(0.01);
+        }
+        const box = fitFront(model);
+        scene.add(model);
+        model.updateMatrixWorld(true);
+        frame(box);
+        renderer.render(scene, camera);
+        const dataUrl = canvas.toDataURL('image/webp', 0.82);
+        scene.remove(model);
+        disposeObject(model);
+        disposeObject(gltf.scene);
+        return dataUrl;
+      };
+      window.portraitReady = true;
+    </script>
+  </body>
+</html>

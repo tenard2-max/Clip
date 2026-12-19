@@ -1,16 +1,24 @@
 import * as THREE from 'three';
 import { characterUrl } from '../catalog.js';
-import { cloneCharacter, disposeInstance, findSlotBone, isolateClone } from '../fit.js';
+import { cloneCharacter, disposeInstance, findSlotBone, isolateClone, visualBounds } from '../fit.js';
 import { loadGltf } from '../scene.js';
 import { mountLoadout } from '../rpg/armorMount.js';
 import { createAvatarAnim, fitRpgAvatar } from '../rpg/avatar.js';
 import { RpgInput } from '../rpg/input.js';
 import { accelerate, cameraRelativeWish, turnToward } from '../rpg/locomotion.js';
 import {
-  ACTOR_SCALE,
+  actorScaleFor,
+  cameraDistanceScale,
+  cameraZoomFromWheel,
   applyUpgrade,
+  applyWeaponGrant,
   arrowLifetime,
+  arrowPoolBonus,
   arrowRange,
+  attackPower,
+  isBossWave,
+  rollShop,
+  stageGold,
   burnProfile,
   createRun,
   fireStats,
@@ -28,7 +36,6 @@ import {
 import { readArcherSettings } from './settings.js';
 
 const ARENA = 8.15 * 4;
-const PLAYER_R = 0.42 * ACTOR_SCALE;
 const BEST_KEY = 'armory-archer-best';
 const ARROW_SPEED = 20;
 const ARROW_POOL_DESKTOP = 48;
@@ -134,6 +141,8 @@ export class ArcherGame {
     this.particles = [];
     this.offer = null;
     this.offerKey = 0;
+    this.shop = null;
+    this.shopKey = 0;
     this.banner = '1 웨이브';
     this.hits = 0;
     this.aimYaw = Math.PI;
@@ -141,8 +150,20 @@ export class ArcherGame {
     this.aimZ = -4;
     this.hasAim = false;
     this.firing = false;
+    this.autoFire = false;
     this.touchMode = false;
     this.remain = 0;
+    this.mobile = false;
+    this.actorScale = actorScaleFor(true);
+    this.cameraZoom = 1;
+    this.focusY = 0.55;
+  }
+
+  toggleAutoFire() {
+    this.autoFire = !this.autoFire;
+    if (!this.autoFire && !this.pointerDown && !this.touchMode) this.firing = false;
+    this.hooks.onAuto?.(this.autoFire);
+    return this.autoFire;
   }
 
   exit() {
@@ -185,6 +206,8 @@ export class ArcherGame {
       hits: this.hits,
       firing: this.firing,
       score: this.run?.score ?? 0,
+      gold: this.run?.gold ?? 0,
+      weaponName: this.run?.weapon || '',
       best: this.best,
       hp: Math.round(this.run?.hp ?? 0),
       maxHp: Math.round(this.run?.maxHp ?? 0),
@@ -194,7 +217,7 @@ export class ArcherGame {
       arrowTints: (this.arrows || []).filter((arrow) => arrow.alive).map((arrow) => arrow.tint || 0),
       lastVolley: this.lastVolley,
       stacks: stackHud(this.run),
-      actorScale: ACTOR_SCALE,
+      actorScale: this.actorScale,
       fitHeight: this.fit?.height ?? 0,
       enemies: (this.enemies || [])
         .filter((enemy) => !enemy.dead)
@@ -210,6 +233,8 @@ export class ArcherGame {
         ? this.offer.map((item) => ({ id: item.id, name: item.name, desc: item.desc }))
         : null,
       offerKey: this.offerKey,
+      shop: this.phase === 'shop' ? this.shop : null,
+      shopKey: this.shopKey || 0,
       gameOver: this.phase === 'over',
       banner: this.banner,
       aimX: this.aimX,
@@ -237,6 +262,8 @@ export class ArcherGame {
     this.character = character;
     this.loadout = loadout ? { ...loadout } : null;
     this.mobile = prefersMobile();
+    this.actorScale = actorScaleFor(this.mobile);
+    this.cameraZoom = 1;
     this.run = createRun();
     this.best = readBest();
     this.debugStacks = debugRequested();
@@ -284,6 +311,7 @@ export class ArcherGame {
     this.#buildBow();
     this.#usePlaceholder();
     this.#placeAvatar();
+    this.#syncFocus();
     this.#placeBow();
     this.world.controls.enabled = false;
     this.world.camera.far = 180;
@@ -374,7 +402,7 @@ export class ArcherGame {
       this.input.lateUpdate();
       return;
     }
-    if (this.touchMode && this.phase === 'fight') {
+    if ((this.touchMode || this.autoFire) && this.phase === 'fight') {
       const target = this.#nearest();
       if (target) {
         this.aimX = target.x;
@@ -394,7 +422,7 @@ export class ArcherGame {
   }
 
   #simulate(dt) {
-    const locked = this.phase === 'upgrade' || this.phase === 'over';
+    const locked = this.phase === 'upgrade' || this.phase === 'shop' || this.phase === 'over';
     this.fireCd = Math.max(0, this.fireCd - dt);
     this.hurtTimer = Math.max(0, this.hurtTimer - dt);
     this.pull = Math.max(0, this.pull - dt);
@@ -441,6 +469,10 @@ export class ArcherGame {
     this.remain = this.queue.length + this.enemies.filter((enemy) => !enemy.dead).length;
   }
 
+  #playerRadius() {
+    return 0.42 * this.actorScale;
+  }
+
   #move(dt) {
     this.#basis();
     const { ix, iz } = this.input.axes();
@@ -458,7 +490,7 @@ export class ArcherGame {
     this.velocity.z = vel.z;
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
-    const clamped = clampArena(this.position.x, this.position.z, PLAYER_R + 0.15);
+    const clamped = clampArena(this.position.x, this.position.z, this.#playerRadius() + 0.15);
     this.position.x = clamped.x;
     this.position.z = clamped.z;
     const dx = this.aimX - this.position.x;
@@ -486,7 +518,7 @@ export class ArcherGame {
   #beginFight() {
     if (this.phase === 'fight') return;
     this.phase = 'fight';
-    this.banner = this.wave % 5 === 0 ? `${this.wave} 웨이브 · 우두머리` : `${this.wave} 웨이브`;
+    this.banner = isBossWave(this.wave) ? `${this.wave} 스테이지 · 우두머리` : `${this.wave} 스테이지`;
     this.#queueWave();
     this.audio?.play('wave');
   }
@@ -495,19 +527,62 @@ export class ArcherGame {
     if (this.phase !== 'fight') return;
     this.phase = 'break';
     this.breakT = BREAK_TIME;
-    this.banner = '숨 고르기';
+    const payout = stageGold(this.wave);
+    this.run.gold = (this.run.gold || 0) + payout;
+    this.banner = isBossWave(this.wave) ? `우두머리 처치 · +${payout} 골드` : `+${payout} 골드`;
     this.firing = false;
+    this.#floater(`+${payout} 골드`, this.position.x, 0.9, this.position.z, '#f0dfab');
     this.#addScore(12 * this.wave);
   }
 
   #openUpgrade() {
     if (this.phase === 'upgrade' || this.phase === 'over') return;
+    this.firing = false;
+    this.input.releaseStick();
+    if (isBossWave(this.wave)) {
+      this.phase = 'shop';
+      this.shop = rollShop(this.run, this.wave);
+      this.shopKey = (this.shopKey || 0) + 1;
+      this.offer = null;
+      this.banner = '무기 상점';
+      return;
+    }
     this.phase = 'upgrade';
+    this.shop = null;
     this.offer = pickUpgrades(this.run);
     this.offerKey += 1;
     this.banner = '강화를 고르세요';
-    this.firing = false;
-    this.input.releaseStick();
+  }
+
+  buyWeapon(id) {
+    if (this.phase !== 'shop' || !this.shop) return false;
+    const item = this.shop.find((weapon) => weapon.id === id);
+    if (!item || (this.run.gold || 0) < item.price) return false;
+    this.run.gold -= item.price;
+    applyWeaponGrant(this.run, item);
+    if (!this.loadout) {
+      this.loadout = { helmet: null, chest: null, legs: null, shield: null, weapon: null };
+    }
+    this.loadout.weapon = item.id;
+    this.shop = this.shop.filter((weapon) => weapon.id !== item.id);
+    this.shopKey += 1;
+    this.banner = `${item.name} 장착 · 골드 ${this.run.gold}`;
+    this.audio?.play('upgrade');
+    this.#floater(item.name, this.position.x, 0.72, this.position.z, '#f0dfab');
+    this.#remountArmor();
+    this.#emit();
+    return true;
+  }
+
+  leaveShop() {
+    if (this.phase !== 'shop') return false;
+    this.shop = null;
+    this.wave += 1;
+    this.phase = 'intro';
+    this.introT = INTRO_TIME;
+    this.banner = `${this.wave} 스테이지`;
+    this.#emit();
+    return true;
   }
 
   #queueWave() {
@@ -516,7 +591,7 @@ export class ArcherGame {
     let index = 0;
     for (const spawn of plan.spawns) {
       for (let i = 0; i < spawn.count; i += 1) {
-        const profile = scaleKind(spawn.kind, spawn.hpMul, spawn.speedMul);
+        const profile = scaleKind(spawn.kind, spawn.hpMul, spawn.speedMul, this.actorScale);
         profile.speed = mobPace(moveSpeed(this.run), this.wave, profile.kind);
         const angle = (index / Math.max(1, total)) * Math.PI * 2 + this.wave * 0.65;
         index += 1;
@@ -660,8 +735,8 @@ export class ArcherGame {
     bar.position.y = barY + 0.01;
     bar.name = 'HpFill';
     group.add(barBg, bar);
-    group.scale.setScalar(ACTOR_SCALE);
-    const worldHover = hover * ACTOR_SCALE;
+    group.scale.setScalar(this.actorScale);
+    const worldHover = hover * this.actorScale;
     return {
       ...profile,
       maxHp: profile.hp,
@@ -676,8 +751,8 @@ export class ArcherGame {
       kx: 0,
       kz: 0,
       hover: worldHover,
-      hitHalf: hitHalf * ACTOR_SCALE,
-      hitCenter: worldHover + (profile.kind === 'bat' ? 0 : (profile.kind === 'boss' ? 0.72 : profile.kind === 'skeleton' ? 1.0 : 0.4) * ACTOR_SCALE),
+      hitHalf: hitHalf * this.actorScale,
+      hitCenter: worldHover + (profile.kind === 'bat' ? 0 : (profile.kind === 'boss' ? 0.72 : profile.kind === 'skeleton' ? 1.0 : 0.4) * this.actorScale),
       bob: Math.random() * Math.PI * 2,
       attackCd: 0.4,
       charge: 0,
@@ -756,7 +831,7 @@ export class ArcherGame {
       const enemy = this.enemies[i];
       if (!enemy.dead) continue;
       enemy.dying -= dt;
-      enemy.mesh.scale.setScalar(ACTOR_SCALE * Math.max(0.04, enemy.dying / 0.4));
+      enemy.mesh.scale.setScalar(this.actorScale * Math.max(0.04, enemy.dying / 0.4));
       if (enemy.dying <= 0) {
         this.root.remove(enemy.mesh);
         for (const mat of enemy.flashables) {
@@ -817,7 +892,7 @@ export class ArcherGame {
     for (const enemy of this.enemies) {
       if (enemy.dead || enemy.attackCd > 0) continue;
       const dist = Math.hypot(enemy.x - this.position.x, enemy.z - this.position.z);
-      const reach = enemy.radius + PLAYER_R + (enemy.kind === 'bat' ? 0.15 : 0.05) * ACTOR_SCALE;
+      const reach = enemy.radius + this.#playerRadius() + (enemy.kind === 'bat' ? 0.15 : 0.05) * this.actorScale;
       if (dist > reach) continue;
       enemy.attackCd = enemy.kind === 'boss' ? 0.85 : 0.7;
       this.run.hp = Math.max(0, this.run.hp - enemy.damage);
@@ -859,14 +934,14 @@ export class ArcherGame {
     const arrow = this.#takeArrow(burn > 0, overlap);
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
-    const spawnX = this.bow.position.x + sin * 0.28 * ACTOR_SCALE;
-    const spawnZ = this.bow.position.z + cos * 0.28 * ACTOR_SCALE;
+    const spawnX = this.bow.position.x + sin * 0.28 * this.actorScale;
+    const spawnZ = this.bow.position.z + cos * 0.28 * this.actorScale;
     arrow.alive = true;
     arrow.x = spawnX;
     arrow.z = spawnZ;
     arrow.px = spawnX;
     arrow.pz = spawnZ;
-    arrow.y = 1.05 * ACTOR_SCALE;
+    arrow.y = 1.05 * this.actorScale;
     arrow.vx = sin * ARROW_SPEED;
     arrow.vz = cos * ARROW_SPEED;
     arrow.life = arrowLifetime(this.run?.range || 0);
@@ -876,7 +951,7 @@ export class ArcherGame {
     arrow.overlap = overlap;
     arrow.hit.clear();
     const bulk = 1 + Math.min(1.8, Math.max(0, overlap - 1) * 0.55);
-    arrow.mesh.scale.setScalar(ACTOR_SCALE * bulk);
+    arrow.mesh.scale.setScalar(this.actorScale * bulk);
     arrow.mesh.visible = true;
     arrow.mesh.position.set(arrow.x, arrow.y, arrow.z);
     this._dir.set(sin, 0, cos);
@@ -911,11 +986,11 @@ export class ArcherGame {
   #arrowHits(arrow) {
     for (const enemy of this.enemies) {
       if (enemy.dead || arrow.hit.has(enemy)) continue;
-      const reach = enemy.radius + 0.34 * ACTOR_SCALE;
+      const reach = enemy.radius + 0.34 * this.actorScale;
       const flat = distPointSeg(enemy.x, enemy.z, arrow.px, arrow.pz, arrow.x, arrow.z);
       const centerY = enemy.kind === 'bat' ? enemy.y : enemy.hitCenter;
       const vertical = Math.abs(centerY - arrow.y);
-      if (flat > reach || vertical > enemy.hitHalf + 0.25 * ACTOR_SCALE) continue;
+      if (flat > reach || vertical > enemy.hitHalf + 0.25 * this.actorScale) continue;
       arrow.hit.add(enemy);
       this.hits += 1;
       enemy.hp -= arrow.damage;
@@ -937,7 +1012,7 @@ export class ArcherGame {
         enemy.burnDps = Math.max(enemy.burnDps, burn.dps);
       }
       const label = arrow.overlap >= 2 ? `${Math.round(arrow.damage)} x${arrow.overlap}` : String(Math.round(arrow.damage));
-      this.#floater(label, enemy.x, enemy.y + 0.85 * ACTOR_SCALE, enemy.z, arrow.burn ? '#ffb15a' : '#fff1c2');
+      this.#floater(label, enemy.x, enemy.y + 0.85 * this.actorScale, enemy.z, arrow.burn ? '#ffb15a' : '#fff1c2');
       if (enemy.hp <= 0) this.#killEnemy(enemy);
       else if (this.sfxGate <= 0) {
         this.audio?.play('hit');
@@ -957,7 +1032,7 @@ export class ArcherGame {
     enemy.hp = 0;
     enemy.dying = 0.4;
     this.#addScore(enemy.score);
-    this.#floater(`+${enemy.score}`, enemy.x, enemy.y + 1.15 * ACTOR_SCALE, enemy.z, '#f0dfab');
+    this.#floater(`+${enemy.score}`, enemy.x, enemy.y + 1.15 * this.actorScale, enemy.z, '#f0dfab');
     const color = enemy.kind === 'boss' ? 0xe2c56a : enemy.kind === 'bat' ? 0xc9b6f0 : enemy.kind === 'skeleton' ? 0xf4efe6 : 0xb6f0a8;
     this.#burst(enemy.x, Math.max(0.2, enemy.y + 0.2), enemy.z, color);
     if (this.sfxGate <= 0) {
@@ -1014,7 +1089,8 @@ export class ArcherGame {
   }
 
   #arrowPoolCap() {
-    return this.mobile ? ARROW_POOL_MOBILE : ARROW_POOL_DESKTOP;
+    const base = this.mobile ? ARROW_POOL_MOBILE : ARROW_POOL_DESKTOP;
+    return base + arrowPoolBonus(this.run?.range || 0);
   }
 
   #takeArrow(burning, overlap = 1) {
@@ -1059,7 +1135,7 @@ export class ArcherGame {
     badge.visible = false;
     badge.name = 'OverlapBadge';
     group.add(shaft, head, fletch, badge);
-    group.scale.setScalar(ACTOR_SCALE);
+    group.scale.setScalar(this.actorScale);
     group.visible = false;
     this.root.add(group);
     const positions = new Float32Array(8 * 3);
@@ -1182,7 +1258,7 @@ export class ArcherGame {
       particle.mesh.position.y += particle.vy * dt;
       particle.mesh.position.z += particle.vz * dt;
       particle.mesh.material.opacity = Math.max(0, particle.life / 0.42);
-      particle.mesh.scale.setScalar(ACTOR_SCALE * (0.55 + particle.life));
+      particle.mesh.scale.setScalar(this.actorScale * (0.55 + particle.life));
       if (particle.life <= 0) particle.mesh.visible = false;
     }
   }
@@ -1426,7 +1502,7 @@ export class ArcherGame {
     nock.add(nockShaft, nockHead);
     nock.name = 'NockedArrow';
     group.add(upper, lower, grip, string, nock);
-    group.scale.setScalar(1.22 * ACTOR_SCALE);
+    group.scale.setScalar(1.22 * this.actorScale);
     this._geometries.push(limbGeo, grip.geometry, string.geometry, nockShaft.geometry, nockHead.geometry);
     this.bow = group;
     this.bowString = string;
@@ -1445,7 +1521,7 @@ export class ArcherGame {
     const cos = Math.cos(aim);
     const rightX = cos;
     const rightZ = -sin;
-    const s = ACTOR_SCALE;
+    const s = this.actorScale;
     let x = this.position.x + rightX * 0.32 * s + sin * 0.18 * s;
     let y = this.position.y + 1.05 * s;
     let z = this.position.z + rightZ * 0.32 * s + cos * 0.18 * s;
@@ -1493,10 +1569,10 @@ export class ArcherGame {
     const head = new THREE.Mesh(headGeo, mat);
     head.position.y = 1.52;
     group.add(body, head);
-    group.scale.setScalar(ACTOR_SCALE);
-    this.root.add(group);
+    group.scale.setScalar(this.actorScale);
+    this.#showAvatar(group);
     this.avatar = group;
-    this.fit = { footY: -0.27 * ACTOR_SCALE, baseYaw: 0, height: 1.8 * ACTOR_SCALE };
+    this.fit = { footY: -0.27 * this.actorScale, baseYaw: 0, height: 1.8 * this.actorScale };
     this.anim = null;
     this.placeholder = true;
     this.handBone = null;
@@ -1552,13 +1628,13 @@ export class ArcherGame {
       const anim = createAvatarAnim(model, gltf.animations ?? []);
       anim.update(0, { moving: false, running: false, attacking: false });
       const fit = fitRpgAvatar(model);
-      model.scale.multiplyScalar(ACTOR_SCALE);
-      model.position.multiplyScalar(ACTOR_SCALE);
+      model.scale.multiplyScalar(this.actorScale);
+      model.position.multiplyScalar(this.actorScale);
       fit.footY = model.position.y;
-      fit.height = (fit.height || 1.8) * ACTOR_SCALE;
+      fit.height = (fit.height || 1.8) * this.actorScale;
       const old = this.root.getObjectByName('ArcherPlaceholder');
       if (old) this.root.remove(old);
-      this.root.add(model);
+      this.#showAvatar(model);
       this.avatar = model;
       this.anim = anim;
       this.fit = fit;
@@ -1566,6 +1642,7 @@ export class ArcherGame {
       this.loadedCharacterId = character.id;
       this.handBone = findSlotBone(model, 'weapon');
       this.#placeAvatar();
+      this.#syncFocus();
       this.#placeBow();
       this.hooks.onLoading?.({ label: '' });
       if (!anim.hasLocomotion) {
@@ -1607,11 +1684,49 @@ export class ArcherGame {
     }
   }
 
+  #remountArmor() {
+    this._armorAbort?.abort();
+    this.armor?.dispose();
+    this.armor = null;
+    this.#mountArmor(this._token);
+  }
+
+  /**
+   * 아바타를 경기장 루트에 다시 붙이고 스킨 프러스텀 컬링으로 사라지지 않게 한다.
+   * 장비 장착이 몸을 숨기는 일은 이 다음 단계에서만 한다.
+   */
+  #showAvatar(model) {
+    if (!model) return;
+    this.root.visible = true;
+    if (model.parent !== this.root) this.root.add(model);
+    model.visible = true;
+    model.traverse((obj) => {
+      if (!obj.isMesh) return;
+      obj.visible = true;
+      obj.frustumCulled = false;
+    });
+  }
+
   #placeAvatar() {
     if (!this.avatar) return;
+    if (this.avatar.parent !== this.root) this.#showAvatar(this.avatar);
     const bob = this.anim?.bob ?? (this.placeholder ? Math.sin(performance.now() / 160) * 0.03 : 0);
     this.avatar.position.set(this.position.x, this.position.y + (this.fit?.footY ?? 0) + bob, this.position.z);
     this.avatar.rotation.y = (this.fit?.baseYaw ?? 0) + this.facing;
+  }
+
+  /** 발은 바닥에 두고, 시선 높이만 겉모습 중심(몸통)으로 잡는다. */
+  #syncFocus() {
+    const fallback = Math.max(0.2, (this.fit?.height || 1.2) * 0.5);
+    const avatar = this.avatar;
+    if (!avatar) {
+      this.focusY = fallback;
+      return;
+    }
+    const { box } = visualBounds(avatar);
+    const mid = (box.min.y + box.max.y) * 0.5;
+    const offset = mid - this.position.y;
+    this.focusY = Number.isFinite(offset) && offset > 0.05 && offset < 8 ? offset : fallback;
   }
 
   #updateCamera(dt) {
@@ -1628,8 +1743,16 @@ export class ArcherGame {
     const back = portrait ? 7.8 : 10.4;
     const height = portrait ? 6.6 : 7.4;
     const side = portrait ? 0.35 : 0.6;
-    this._camWant.set(this.position.x + side, this.position.y + height, this.position.z + back);
-    this._look.set(this.position.x, this.position.y + 0.28, this.position.z - (portrait ? 0.25 : 0.2));
+    const focusY = Number.isFinite(this.focusY) ? this.focusY : height * 0.08;
+    // 줌은 발밑이 아니라 몸통 중심을 기준으로 거리를 곱한다.
+    // zoom 1 일 때 카메라 위치는 예전과 같고, 시선만 몸통에 둔다.
+    const zoom = cameraDistanceScale(this.mobile, this.cameraZoom);
+    this._look.set(this.position.x, this.position.y + focusY, this.position.z);
+    this._camWant.set(
+      this._look.x + side * zoom,
+      this._look.y + (height - focusY) * zoom,
+      this._look.z + back * zoom,
+    );
     if (!this._camSnap) {
       camera.position.copy(this._camWant);
       this._camSnap = true;
@@ -1681,15 +1804,18 @@ export class ArcherGame {
     const up = (event) => {
       if (!this.pointerDown) return;
       this.pointerDown = false;
-      if (!this.touchMode) this.firing = false;
+      if (!this.touchMode && !this.autoFire) this.firing = false;
       if (event) this.#aimFromEvent(event);
     };
     canvas?.addEventListener('pointerdown', down);
+    const onWheel = (event) => this.#zoomFromWheel(event);
+    window.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('pointermove', aimAt);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     this._unbind.push(() => {
       canvas?.removeEventListener('pointerdown', down);
+      window.removeEventListener('wheel', onWheel);
       window.removeEventListener('pointermove', aimAt);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -1749,6 +1875,18 @@ export class ArcherGame {
     });
   }
 
+  /** PC 활쟁이 화면 안에서만 휠 줌. 모바일은 거리를 바꾸지 않는다. */
+  #zoomFromWheel(event) {
+    if (!this.active || this.mobile) return;
+    const target = event.target;
+    if (!target?.closest?.('#viewport, .viewport-wrap, #archerHud')) return;
+    event.preventDefault();
+    let delta = event.deltaY;
+    if (event.deltaMode === 1) delta *= 16;
+    else if (event.deltaMode === 2) delta *= 100;
+    this.cameraZoom = cameraZoomFromWheel(this.cameraZoom, delta);
+  }
+
   #unbindPointers() {
     for (const fn of this._unbind) fn();
     this._unbind = [];
@@ -1794,14 +1932,18 @@ export class ArcherGame {
       wave: this.wave,
       remain: this.remain,
       score: this.run.score | 0,
+      gold: this.run.gold | 0,
       best: this.best | 0,
       banner: this.banner,
       phase: this.phase,
       gameOver: this.phase === 'over',
       offer: this.offer,
       offerKey: this.offerKey,
+      shop: this.phase === 'shop' ? this.shop : null,
+      shopKey: this.shopKey || 0,
       touch: this.touchMode,
       stacks: stackHud(this.run),
+      attack: Math.round(attackPower(this.run)),
       mobSpeed: Math.round(mobPace(moveSpeed(this.run), this.wave, 'slime') * 10) / 10,
       playerSpeed: Math.round(moveSpeed(this.run) * 10) / 10,
     });
