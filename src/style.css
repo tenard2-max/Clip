@@ -448,6 +448,20 @@ body.rpg-mode .panel,
   opacity: 0.35;
 }
 
+/* 활쟁이는 캐릭터가 모니터 정중앙에 오도록 PC에서도 패널을 빼고 화면을 전체 폭으로 쓴다. */
+body.archer-mode #app {
+  display: block;
+}
+
+body.archer-mode .panel {
+  display: none;
+}
+
+body.archer-mode .viewport-wrap {
+  width: 100%;
+  height: 100dvh;
+}
+
 body.runner-mode,
 body.rpg-mode,
 body.archer-mode {
