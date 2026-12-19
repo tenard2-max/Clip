@@ -21,6 +21,7 @@ import { HEAVY_BYTES, modelBytes, modelSizeLabel, sortByWeight } from './modelBy
 import { ArcherGame } from './archer/game.js';
 import { createRun, mobPace, moveSpeed } from './archer/balance.js';
 import { clampHpStep, readArcherSettings, writeArcherSettings } from './archer/settings.js';
+import { deleteSave, describeSave, readSave, readSaves, writeSave } from './archer/saves.js';
 import { RpgGame } from './rpg/game.js';
 import { RunnerGame } from './runnerGame.js';
 import { installAndroidBackButton } from './nativeShell.js';
@@ -195,6 +196,7 @@ app.innerHTML = `
           <div class="archer-help" id="archerHelp">WASD 이동 · 마우스 조준 · 휠 줌 · 클릭 연사 · M 음소거 · Esc 종료</div>
           <button class="sound-btn archer-auto-btn" id="btnArcherAuto" type="button" aria-pressed="false" aria-label="자동 사격">자동 사격</button>
           <button class="sound-btn" id="btnArcherSound" type="button" aria-label="소리 끄기" aria-pressed="false">🔊</button>
+          <button class="sound-btn archer-exit-btn" id="btnArcherSave" type="button">저장</button>
           <button class="sound-btn archer-exit-btn" id="btnArcherGear" type="button">설정</button>
           <button class="sound-btn archer-exit-btn" id="btnArcherExit" type="button">나가기</button>
         </div>
@@ -281,8 +283,19 @@ const archerLobbyMarkup = `
       <div class="runner-pick-list" id="archerPickList"></div>
       <div class="modal-actions">
         <button class="action-btn" id="btnArcherLobbySettings" type="button">설정</button>
+        <button class="action-btn" id="btnArcherLoad" type="button">불러오기</button>
         <button class="action-btn primary" id="btnArcherStart" type="button">시작</button>
         <button class="action-btn" id="btnArcherLobbyCancel" type="button">취소</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="archerSaves" hidden>
+    <div class="modal-card" role="dialog" aria-labelledby="archerSavesTitle">
+      <h2 id="archerSavesTitle">저장</h2>
+      <p class="archer-settings-note" id="archerSavesNote"></p>
+      <div class="archer-save-list" id="archerSaveList"></div>
+      <div class="modal-actions">
+        <button class="action-btn primary" id="btnArcherSavesClose" type="button">닫기</button>
       </div>
     </div>
   </div>
@@ -428,6 +441,8 @@ let rpgMode = false;
 let rpgCharacterId = null;
 let archerMode = false;
 let archerCharacterId = null;
+/** 이번 판이 묶인 저장 슬롯. 스테이지를 넘길 때마다 이 칸을 갱신한다. */
+let archerSaveSlot = null;
 let archerOfferKey = -1;
 let archerShopKey = -1;
 let archerStackKey = '';
@@ -518,7 +533,13 @@ const archer = new ArcherGame(world, runner.audio, {
   onExit: () => leaveArcher(),
   onMute: () => syncSoundButton(),
   onAuto: () => syncArcherAuto(),
-  onCloseSettings: () => closeArcherSettings(),
+  onCloseSettings: () => {
+    closeArcherSaves();
+    closeArcherSettings();
+  },
+  onCheckpoint: (checkpoint) => {
+    if (archerSaveSlot !== null) writeSave(archerSaveSlot, checkpoint);
+  },
   beforeCharacterParse: () => equip.releaseGpu(),
   onLoadFailed: (message) => {
     leaveArcher();
@@ -1137,7 +1158,7 @@ function leaveRpg() {
   setStatus('대장간 모드');
 }
 
-async function enterArcher(characterId) {
+async function enterArcher(characterId, save = null) {
   const character = getCharacter(characterId);
   if (!character || runnerMode || rpgMode) return;
   const lobbyError = document.querySelector('#archerLobbyError');
@@ -1167,7 +1188,7 @@ async function enterArcher(characterId) {
     syncTouchUi();
     world.resize();
     equip.cancelPending();
-    await archer.start(character, equip.getLoadout(character.id));
+    await archer.start(character, equip.getLoadout(character.id), save);
     if (!archerMode || !archer.active) return;
     world.resize();
     setStatus(isTouchUi() ? '활쟁이 · 종료 버튼으로 나감' : '활쟁이 · Esc 종료');
@@ -1185,6 +1206,7 @@ function leaveArcher() {
   if (archer.active) archer.stop(false);
   archerMode = false;
   document.body.classList.remove('archer-mode');
+  closeArcherSaves();
   archerHud.hidden = true;
   archerOver.hidden = true;
   archerUpgrade.hidden = true;
@@ -1205,6 +1227,7 @@ function leaveArcher() {
 async function restartArcher() {
   if (!archerCharacterId) return;
   archerOver.hidden = true;
+  archerSaveSlot = null;
   await enterArcher(archerCharacterId);
 }
 
@@ -1287,6 +1310,93 @@ function closeArcherSettings() {
   archerSettings.dataset.fromGame = '';
 }
 
+const archerSaves = document.querySelector('#archerSaves');
+const archerSaveList = document.querySelector('#archerSaveList');
+
+/** mode 'save' 는 게임 중 현재 스테이지 저장, 'load' 는 로비에서 이어하기. */
+function renderArcherSaves(mode) {
+  const slots = readSaves();
+  const title = document.querySelector('#archerSavesTitle');
+  const note = document.querySelector('#archerSavesNote');
+  title.textContent = mode === 'save' ? '저장' : '불러오기';
+  note.textContent = mode === 'save'
+    ? '지금 스테이지를 시작한 시점이 저장됩니다. 저장한 칸은 스테이지를 넘길 때마다 자동으로 갱신됩니다.'
+    : '고른 칸의 캐릭터로 저장한 스테이지부터 이어 합니다.';
+  archerSaveList.replaceChildren(
+    ...slots.map((save, index) => {
+      const row = document.createElement('div');
+      row.className = 'archer-save-row';
+      const pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = `runner-pick-btn${index === archerSaveSlot ? ' is-on' : ''}`;
+      pick.dataset.archerSlot = String(index);
+      pick.disabled = mode === 'load' && !save;
+      const name = save ? getCharacter(save.characterId)?.name || save.characterName : '빈 칸';
+      pick.append(`${index + 1}. ${name}`);
+      const detail = document.createElement('small');
+      detail.textContent = save ? describeSave(save) : mode === 'save' ? '여기에 저장' : '저장 없음';
+      pick.append(detail);
+      row.append(pick);
+      if (save) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'archer-save-delete';
+        remove.dataset.archerSlotDelete = String(index);
+        remove.setAttribute('aria-label', `${index + 1}번 저장 삭제`);
+        remove.textContent = '×';
+        row.append(remove);
+      }
+      return row;
+    }),
+  );
+}
+
+function openArcherSaves(mode) {
+  if (mode === 'save' && !archer.checkpointData()) {
+    setStatus('경기장이 준비된 뒤에 저장할 수 있습니다', true);
+    return;
+  }
+  archerSaves.dataset.mode = mode;
+  renderArcherSaves(mode);
+  archerSaves.hidden = false;
+  if (mode === 'save' && archer.active) archer.setHold(true);
+}
+
+function closeArcherSaves() {
+  if (!archerSaves || archerSaves.hidden) return;
+  archerSaves.hidden = true;
+  if (archerSaves.dataset.mode === 'save' && archer.active) archer.setHold(false);
+}
+
+function saveToSlot(index) {
+  const checkpoint = archer.checkpointData();
+  if (!checkpoint) return;
+  const existing = readSave(index);
+  if (existing && index !== archerSaveSlot && !window.confirm(`${index + 1}번 칸을 덮어쓸까요?\n${describeSave(existing)}`)) return;
+  if (!writeSave(index, checkpoint)) {
+    setStatus('저장하지 못했습니다 (브라우저 저장소를 쓸 수 없음)', true);
+    return;
+  }
+  archerSaveSlot = index;
+  setStatus(`${index + 1}번 칸에 ${checkpoint.wave} 스테이지 저장`);
+  renderArcherSaves('save');
+}
+
+function loadFromSlot(index) {
+  const save = readSave(index);
+  if (!save) return;
+  if (!getCharacter(save.characterId)) {
+    setStatus(`저장된 인물(${save.characterName})을 카탈로그에서 찾을 수 없습니다`, true);
+    return;
+  }
+  closeArcherSaves();
+  closeArcherLobby();
+  closeArcherSettings();
+  writeArcherSettings({ characterId: save.characterId });
+  archerSaveSlot = index;
+  enterArcher(save.characterId, save);
+}
+
 function commitHpStep(next) {
   const hpStep = clampHpStep(next);
   writeArcherSettings({ hpStep });
@@ -1313,6 +1423,7 @@ document.querySelector('#btnArcherStart').addEventListener('click', () => {
   writeArcherSettings({ characterId: chosen });
   closeArcherLobby();
   closeArcherSettings();
+  archerSaveSlot = null;
   enterArcher(chosen);
 });
 archerPickList.addEventListener('click', (event) => {
@@ -1327,6 +1438,33 @@ archerPickList.addEventListener('click', (event) => {
 });
 archerLobby.addEventListener('click', (event) => {
   if (event.target === archerLobby) closeArcherLobby();
+});
+document.querySelector('#btnArcherLoad').addEventListener('click', () => openArcherSaves('load'));
+document.querySelector('#btnArcherSave').addEventListener('click', () => {
+  runner.audio.play('button');
+  openArcherSaves('save');
+});
+document.querySelector('#btnArcherSavesClose').addEventListener('click', () => closeArcherSaves());
+archerSaves.addEventListener('click', (event) => {
+  if (event.target === archerSaves) {
+    closeArcherSaves();
+    return;
+  }
+  const mode = archerSaves.dataset.mode;
+  const remove = event.target.closest('[data-archer-slot-delete]');
+  if (remove) {
+    const index = Number(remove.dataset.archerSlotDelete);
+    if (!window.confirm(`${index + 1}번 저장을 지울까요?`)) return;
+    deleteSave(index);
+    if (archerSaveSlot === index) archerSaveSlot = null;
+    renderArcherSaves(mode);
+    return;
+  }
+  const pick = event.target.closest('[data-archer-slot]');
+  if (!pick || pick.disabled) return;
+  const index = Number(pick.dataset.archerSlot);
+  if (mode === 'save') saveToSlot(index);
+  else loadFromSlot(index);
 });
 document.querySelector('#btnArcherGear').addEventListener('click', () => {
   runner.audio.primeFromGesture();

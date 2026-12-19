@@ -556,6 +556,46 @@ body.archer-mode {
   gap: 0.5rem;
 }
 
+.archer-save-list {
+  display: grid;
+  gap: 0.4rem;
+  overflow: auto;
+  min-height: 0;
+  flex: 1;
+  padding-right: 0.15rem;
+}
+
+.archer-save-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: stretch;
+}
+
+.archer-save-row .runner-pick-btn {
+  flex: 1;
+}
+
+.archer-save-row .runner-pick-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.archer-save-delete {
+  appearance: none;
+  width: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: rgba(160, 60, 60, 0.18);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.archer-save-delete:hover {
+  border-color: #d97a7a;
+}
+
 .runner-hud {
   position: absolute;
   inset: 0;

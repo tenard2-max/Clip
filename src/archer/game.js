@@ -31,6 +31,7 @@ import {
   volleyPlan,
   wavePlan,
 } from './balance.js';
+import { makeCheckpoint, restoreRun } from './saves.js';
 import { readArcherSettings } from './settings.js';
 
 const ARENA = 8.15 * 4;
@@ -189,6 +190,7 @@ export class ArcherGame {
     this.introT = INTRO_TIME;
     this.banner = `${note.name} · ${this.wave} 웨이브`;
     this.firing = false;
+    this.#markCheckpoint(true);
     this.#floater(note.name, this.position.x, 0.72, this.position.z, '#f0dfab');
     this.#emit();
     return true;
@@ -252,26 +254,29 @@ export class ArcherGame {
     };
   }
 
-  async start(character, loadout) {
+  /** save 를 주면 그 저장 슬롯의 스테이지 시작 상태에서 이어 한다. */
+  async start(character, loadout, save = null) {
     this.stop(false);
     const token = ++this._token;
     this.active = true;
     this.ready = false;
     this.character = character;
-    this.loadout = loadout ? { ...loadout } : null;
+    const startLoadout = save ? save.loadout ?? loadout : loadout;
+    this.loadout = startLoadout ? { ...startLoadout } : null;
     this.mobile = prefersMobile();
     this.actorScale = actorScaleFor(this.mobile);
     this.cameraZoom = 1;
-    this.run = createRun();
+    this.run = save ? restoreRun(save) : createRun();
     this.best = readBest();
-    this.debugStacks = debugRequested();
+    this.debugStacks = !save && debugRequested();
     if (this.debugStacks) grantDebugStacks(this.run);
-    this.wave = 1;
+    this.wave = save ? save.wave : 1;
     this.phase = 'intro';
     this.introT = this.debugStacks ? 0.2 : INTRO_TIME;
     this.lastVolley = volleyPlan(this.run.multishot || 0);
     this.breakT = 0;
-    this.banner = '1 웨이브';
+    this.banner = save ? `이어하기 · ${this.wave} 스테이지` : '1 웨이브';
+    this.#markCheckpoint(false);
     this.offer = null;
     this.enemies = [];
     this.arrows = [];
@@ -581,8 +586,26 @@ export class ArcherGame {
     this.phase = 'intro';
     this.introT = INTRO_TIME;
     this.banner = `${this.wave} 스테이지`;
+    this.#markCheckpoint(true);
     this.#emit();
     return true;
+  }
+
+  /** 지금 스테이지를 시작한 시점의 저장값. 전투 중에 저장해도 이 상태로 남는다. */
+  checkpointData() {
+    return this.checkpoint || null;
+  }
+
+  /** 스테이지 시작 상태를 굳힌다. advanced 면 슬롯 자동 갱신용 훅을 부른다. */
+  #markCheckpoint(advanced) {
+    this.checkpoint = makeCheckpoint({
+      characterId: this.character?.id,
+      characterName: this.character?.name,
+      wave: this.wave,
+      run: this.run,
+      loadout: this.loadout,
+    });
+    if (advanced) this.hooks.onCheckpoint?.(this.checkpoint);
   }
 
   #queueWave() {
