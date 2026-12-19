@@ -3,6 +3,12 @@ import test from 'node:test';
 import { clampHpStep } from './settings.js';
 import {
   ACTOR_SCALE,
+  CAMERA_ZOOM_MAX,
+  CAMERA_ZOOM_MIN,
+  PC_ACTOR_SCALE,
+  actorScaleFor,
+  cameraDistanceScale,
+  cameraZoomFromWheel,
   MIN_FIRE_INTERVAL,
   applyUpgrade,
   arrowDamage,
@@ -19,22 +25,44 @@ import {
   leechFraction,
   overlapColorHex,
   pickUpgrades,
+  purseThrough,
+  rollShop,
   scaleKind,
+  SHOP_WEAPONS,
   stackHud,
+  stageGold,
   volleyPlan,
   waveEnemyCount,
   wavePlan,
+  weaponPrice,
 } from './balance.js';
 
-test('1웨이브는 슬라임만 적고, 5웨이브는 우두머리다', () => {
+test('1웨이브는 슬라임만 적고, 10웨이브는 우두머리다', () => {
   const first = wavePlan(1);
   assert.equal(first.boss, false);
   assert.deepEqual(first.spawns.map((spawn) => spawn.kind), ['slime']);
   assert.ok(first.spawns[0].count <= 4);
-  const boss = wavePlan(5);
+  assert.equal(wavePlan(5).boss, false);
+  const boss = wavePlan(10);
   assert.equal(boss.boss, true);
   assert.equal(boss.spawns.find((spawn) => spawn.kind === 'boss')?.count, 1);
-  assert.equal(wavePlan(10).boss, true);
+  assert.equal(wavePlan(20).boss, true);
+  assert.equal(wavePlan(9).boss, false);
+});
+
+test('골드는 스테이지×100, 보스 스테이지는 스테이지×200 이다', () => {
+  assert.equal(stageGold(1), 100);
+  assert.equal(stageGold(9), 900);
+  assert.equal(stageGold(10), 2000);
+  assert.equal(stageGold(11), 1100);
+  assert.equal(purseThrough(10), 6500);
+  const run = createRun();
+  const shop = rollShop(run, 10, () => 0);
+  assert.equal(shop.length, 3);
+  assert.ok(shop.every((item) => item.price <= purseThrough(10)));
+  assert.ok(Math.min(...shop.map((item) => item.price)) * 2 < purseThrough(10));
+  const pricey = SHOP_WEAPONS.reduce((best, item) => Math.max(best, weaponPrice(item, 10)), 0);
+  assert.ok(pricey <= purseThrough(10));
 });
 
 test('웨이브가 올라갈수록 적이 늘고 종류가 섞인다', () => {
@@ -52,6 +80,36 @@ test('적 충돌 반경은 이전의 1/3 이다', () => {
   assert.ok(Math.abs(slime.radius - 0.48 * ACTOR_SCALE) < 1e-6);
   assert.ok(boss.radius < slime.radius * 3);
   assert.equal(ACTOR_SCALE, 1 / 3);
+});
+
+test('PC 액터는 모바일의 2배이고 충돌 반경도 같이 커진다', () => {
+  assert.equal(PC_ACTOR_SCALE, ACTOR_SCALE * 2);
+  assert.equal(PC_ACTOR_SCALE, 2 / 3);
+  assert.equal(actorScaleFor(true), ACTOR_SCALE);
+  assert.equal(actorScaleFor(false), PC_ACTOR_SCALE);
+  const mobile = scaleKind('slime');
+  const pc = scaleKind('slime', 1, 1, actorScaleFor(false));
+  assert.ok(Math.abs(mobile.radius - 0.48 * ACTOR_SCALE) < 1e-6);
+  assert.ok(Math.abs(pc.radius - 0.48 * PC_ACTOR_SCALE) < 1e-6);
+  assert.ok(Math.abs(pc.radius - mobile.radius * 2) < 1e-6);
+});
+
+test('PC 카메라 줌은 기본 거리의 0.5배에서 2배까지다', () => {
+  assert.equal(CAMERA_ZOOM_MIN, 0.5);
+  assert.equal(CAMERA_ZOOM_MAX, 2);
+  assert.equal(cameraZoomFromWheel(1, 0), 1);
+  assert.ok(cameraZoomFromWheel(1, 100) > 1);
+  assert.ok(cameraZoomFromWheel(1, -100) < 1);
+  assert.ok(cameraZoomFromWheel(1, 100) <= CAMERA_ZOOM_MAX);
+  assert.ok(cameraZoomFromWheel(1, -100) >= CAMERA_ZOOM_MIN);
+  assert.equal(cameraZoomFromWheel(CAMERA_ZOOM_MIN, -4000), CAMERA_ZOOM_MIN);
+  assert.equal(cameraZoomFromWheel(CAMERA_ZOOM_MAX, 4000), CAMERA_ZOOM_MAX);
+  assert.equal(cameraDistanceScale(true, 0.5), 1);
+  assert.equal(cameraDistanceScale(true, 2), 1);
+  assert.equal(cameraDistanceScale(false, 0.5), 0.5);
+  assert.equal(cameraDistanceScale(false, 2), 2);
+  assert.equal(cameraDistanceScale(false, 9), 2);
+  assert.equal(cameraDistanceScale(false, 0.1), 0.5);
 });
 
 test('강화는 서로 다른 세 장이고 체력이 가득이면 치료를 빼 둔다', () => {

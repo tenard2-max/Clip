@@ -1,7 +1,43 @@
 /** 활쟁이 웨이브·강화. Three 없이 순수 함수만 둔다. */
 
-/** 플레이어와 적을 이전 크기의 1/3 로 둔다. */
+/** 플레이어와 적을 이전 크기의 1/3 로 둔다. 모바일·기본 크기. */
 export const ACTOR_SCALE = 1 / 3;
+
+/** PC 아레나 캐릭터는 모바일의 2배(이전 크기의 2/3). */
+export const PC_ACTOR_SCALE = ACTOR_SCALE * 2;
+
+/** 터치·좁은 화면은 ACTOR_SCALE, 그 외는 PC_ACTOR_SCALE. */
+export function actorScaleFor(mobile) {
+  return mobile ? ACTOR_SCALE : PC_ACTOR_SCALE;
+}
+
+/** PC 카메라 거리 배율. 0.5는 2배 줌인, 2는 2배 줌아웃. */
+export const CAMERA_ZOOM_MIN = 0.5;
+export const CAMERA_ZOOM_MAX = 2;
+
+/** 휠 100px(마우스 한 칸)마다 거리가 약 12% 변한다. 양수는 줌아웃. */
+const WHEEL_ZOOM_PER_PIXEL = 0.00115;
+
+export function clampCameraZoom(zoom) {
+  const value = Number.isFinite(zoom) ? zoom : 1;
+  return Math.min(CAMERA_ZOOM_MAX, Math.max(CAMERA_ZOOM_MIN, value));
+}
+
+/**
+ * 플레이어까지의 기본 거리에 곱할 배율.
+ * 모바일은 항상 1이라 기존 거리를 유지한다.
+ */
+export function cameraDistanceScale(mobile, zoom) {
+  if (mobile) return 1;
+  return clampCameraZoom(zoom);
+}
+
+/** deltaY 가 0이 아니면 줌을 바꾸고, 0.5~2 밖으로 나가지 않는다. */
+export function cameraZoomFromWheel(zoom, deltaY) {
+  const current = clampCameraZoom(zoom);
+  if (!Number.isFinite(deltaY) || deltaY === 0) return current;
+  return clampCameraZoom(current * Math.exp(deltaY * WHEEL_ZOOM_PER_PIXEL));
+}
 
 /** 한 번에 메쉬로 그리는 부채꼴 화살 수. 넘는 발은 겹친다. */
 export const VISUAL_ARROWS = 12;
@@ -42,6 +78,9 @@ export function createRun() {
     leech: 0,
     range: 0,
     score: 0,
+    gold: 0,
+    weapons: [],
+    weapon: null,
   };
 }
 
@@ -310,30 +349,126 @@ export function stackHud(run) {
   return items;
 }
 
-export function scaleKind(kind, hpMul = 1, speedMul = 1) {
+/** actorScale 을 생략하면 모바일 크기. PC 는 PC_ACTOR_SCALE 을 넘긴다. */
+export function scaleKind(kind, hpMul = 1, speedMul = 1, actorScale = ACTOR_SCALE) {
   const base = KIND[kind] || KIND.slime;
   return {
     kind: KIND[kind] ? kind : 'slime',
     hp: Math.max(1, Math.round(base.hp * hpMul)),
     speed: base.speed,
-    radius: base.radius * ACTOR_SCALE,
+    radius: base.radius * actorScale,
     damage: base.damage,
     score: base.score,
   };
 }
 
-/** 1웨이브는 느린 슬라임만. 5의 배수는 우두머리. */
+/** 우두머리는 10스테이지마다. */
+export function isBossWave(wave) {
+  const w = Math.max(1, wave | 0);
+  return w % 10 === 0;
+}
+
+/** 일반 스테이지는 스테이지×100, 보스 스테이지는 스테이지×200. */
+export function stageGold(wave) {
+  const w = Math.max(1, wave | 0);
+  return w * (isBossWave(w) ? 200 : 100);
+}
+
+/** 1스테이지부터 wave 까지 받은 골드 합. */
+export function purseThrough(wave) {
+  let gold = 0;
+  const last = Math.max(0, wave | 0);
+  for (let stage = 1; stage <= last; stage += 1) gold += stageGold(stage);
+  return gold;
+}
+
+/**
+ * 보스 상점에서 파는 무기. priceMul × 클리어한 스테이지 × 100 이 가격이다.
+ * 10스테이지를 깨면 약 6500골드가 모이므로, 가장 비싼 무기도 그 안에 들어온다.
+ */
+export const SHOP_WEAPONS = [
+  { id: 'dagger', name: '단검', desc: '시위가 조금 빨라집니다', grant: { firerate: 1 }, priceMul: 1.5 },
+  { id: 'knife', name: '투척 나이프', desc: '화살이 한 발 더 나갑니다', grant: { multishot: 1 }, priceMul: 1.8 },
+  { id: 'broadsword', name: '숏소드', desc: '화살 피해가 오릅니다', grant: { damage: 1 }, priceMul: 2.2 },
+  { id: 'bow', name: '활', desc: '피해와 연사가 함께 오릅니다', grant: { damage: 1, firerate: 1 }, priceMul: 2.6 },
+  { id: 'longbow', name: '롱보우', desc: '화살이 더 멀리 날아갑니다', grant: { range: 2 }, priceMul: 3 },
+  { id: 'staff', name: '스태프', desc: '화염 화살을 겁니다', grant: { burn: 1 }, priceMul: 3.2 },
+  { id: 'spear', name: '창', desc: '관통하고 사거리가 늘어납니다', grant: { pierce: 1, range: 1 }, priceMul: 3.6 },
+  { id: 'katana', name: '카타나', desc: '관통하고 피해가 오릅니다', grant: { pierce: 1, damage: 1 }, priceMul: 4.2 },
+  { id: 'quiver', name: '화살통', desc: '화살이 두 발 더 나갑니다', grant: { multishot: 2 }, priceMul: 4.6 },
+  { id: 'crossbow', name: '석궁', desc: '피해와 관통이 오릅니다', grant: { damage: 2, pierce: 1 }, priceMul: 5.2 },
+  { id: 'battleaxe', name: '배틀액스', desc: '화살 피해가 크게 오릅니다', grant: { damage: 3 }, priceMul: 5.6 },
+  { id: 'wizard_staff', name: '마법사 지팡이', desc: '화염이 더 세고 피해도 오릅니다', grant: { burn: 2, damage: 1 }, priceMul: 6 },
+];
+
+export function weaponPrice(weapon, wave) {
+  return Math.round(weapon.priceMul * Math.max(1, wave | 0) * 100);
+}
+
+function grantText(grant) {
+  const label = {
+    firerate: '연사',
+    multishot: '다중',
+    damage: '피해',
+    range: '사거리',
+    burn: '화염',
+    pierce: '관통',
+  };
+  return Object.entries(grant)
+    .map(([key, amount]) => `${label[key] || key} +${amount}`)
+    .join(' · ');
+}
+
+/** 아직 안 산 무기 중 싼 것, 중간, 비싼 것을 하나씩. */
+export function rollShop(run, wave, rng = Math.random) {
+  const owned = new Set(run.weapons || []);
+  const priced = SHOP_WEAPONS.filter((item) => !owned.has(item.id))
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      desc: item.desc,
+      grant: item.grant,
+      bonus: grantText(item.grant),
+      price: weaponPrice(item, wave),
+    }))
+    .sort((a, b) => a.price - b.price);
+  if (priced.length <= 3) return priced;
+  const cut = Math.ceil(priced.length / 3);
+  const bands = [priced.slice(0, cut), priced.slice(cut, cut * 2), priced.slice(cut * 2)];
+  const picked = [];
+  const seen = new Set();
+  for (const band of bands) {
+    if (!band.length) continue;
+    const item = band[Math.floor(rng() * band.length)];
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    picked.push(item);
+  }
+  return picked;
+}
+
+export function applyWeaponGrant(run, weapon) {
+  for (const [key, amount] of Object.entries(weapon.grant || {})) {
+    run[key] = (run[key] || 0) + amount;
+  }
+  if (!run.weapons) run.weapons = [];
+  if (!run.weapons.includes(weapon.id)) run.weapons.push(weapon.id);
+  run.weapon = weapon.id;
+  return weapon;
+}
+
+/** 1웨이브는 느린 슬라임만. 10의 배수는 우두머리. */
 export function wavePlan(wave, hpStep = 0.5) {
   const w = Math.max(1, wave | 0);
   const step = Math.max(0, Number(hpStep) || 0);
   const hpMul = 1 + (w - 1) * step;
   const speedMul = Math.min(1.48, 0.92 + (w - 1) * 0.04);
-  if (w % 5 === 0) {
+  if (isBossWave(w)) {
     return {
       boss: true,
       spawns: [
         { kind: 'boss', count: 1, hpMul, speedMul: speedMul * 0.82 },
-        { kind: 'slime', count: 2 + Math.floor(w / 5), hpMul, speedMul },
+        { kind: 'slime', count: 2 + Math.floor(w / 10), hpMul, speedMul },
       ],
     };
   }
