@@ -8,6 +8,7 @@ import {
   armorBySlot,
   filterCharacters,
   getCharacter,
+  portraitUrl,
   runnableCharacters,
   sourcesWithCharacters,
 } from './catalog.js';
@@ -730,6 +731,10 @@ function renderSourceTabs() {
   sourceTabs.innerHTML = tabs.join('');
 }
 
+function portraitMarkup(id) {
+  return `<img class="pick-portrait" src="${portraitUrl(id)}" alt="" width="112" height="144" decoding="async" />`;
+}
+
 function renderCharacters() {
   let list = filterCharacters({
     style: activeStyle,
@@ -750,8 +755,9 @@ function renderCharacters() {
       (c) => `
     <div class="char-card ${c.id === activeCharacterId ? 'active' : ''}" data-id="${c.id}">
       <button class="char-btn" data-id="${c.id}" type="button">
-        ${c.name}
-        <small>${c.source}${c.note ? ` · ${c.note}` : ''}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small>
+        ${portraitMarkup(c.id)}
+        <span class="pick-copy">${c.name}
+        <small>${c.source}${c.note ? ` · ${c.note}` : ''}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small></span>
       </button>
       <button class="char-delete" data-delete="${c.id}" type="button" title="삭제 후보로 지정" aria-label="${c.name} 삭제">×</button>
     </div>`,
@@ -991,8 +997,9 @@ function openRunnerPicker() {
     .map(
       (c) => `
     <button class="runner-pick-btn" data-run-id="${c.id}" type="button">
-      ${c.name}
-      <small>${c.source}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small>
+      ${portraitMarkup(c.id)}
+      <span class="pick-copy">${c.name}
+      <small>${c.source}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small></span>
     </button>`,
     )
     .join('');
@@ -1070,8 +1077,9 @@ function openRpgPicker() {
     .map(
       (c) => `
     <button class="runner-pick-btn" data-rpg-id="${c.id}" type="button">
-      ${c.name}
-      <small>${c.source}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small>
+      ${portraitMarkup(c.id)}
+      <span class="pick-copy">${c.name}
+      <small>${c.source}${modelSizeLabel(c.file) ? ` · ${modelSizeLabel(c.file)}` : ''}</small></span>
     </button>`,
     )
     .join('');
@@ -1250,8 +1258,9 @@ function renderArcherPick() {
       const size = modelSizeLabel(c.file);
       return `
     <button class="runner-pick-btn${c.id === chosen ? ' is-on' : ''}" data-archer-char="${c.id}" type="button">
-      ${c.name}
-      <small>${c.source}${size ? ` · ${size}` : ''}</small>
+      ${portraitMarkup(c.id)}
+      <span class="pick-copy">${c.name}
+      <small>${c.source}${size ? ` · ${size}` : ''}</small></span>
     </button>`;
     })
     .join('');
