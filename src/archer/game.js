@@ -1746,6 +1746,7 @@ export class ArcherGame {
     // 줌은 발밑이 아니라 몸통 중심을 기준으로 거리를 곱한다.
     // zoom 1 일 때 카메라 위치는 예전과 같고, 시선만 몸통에 둔다.
     const zoom = cameraDistanceScale(this.mobile, this.cameraZoom);
+    this.#fitDepthToZoom(zoom);
     this._look.set(this.position.x, this.position.y + focusY, this.position.z);
     this._camWant.set(
       this._look.x + side * zoom,
@@ -1879,6 +1880,21 @@ export class ArcherGame {
     this._unbind = [];
     this._joyId = null;
     this.pointerDown = false;
+  }
+
+  /** 줌아웃 거리만큼 안개를 옅게, far 를 멀리 둬서 경기장이 덮이거나 잘리지 않게 한다. */
+  #fitDepthToZoom(zoom) {
+    const camera = this.world.camera;
+    const far = 180 * Math.max(1, zoom);
+    if (Math.abs(camera.far - far) > 1) {
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    const fog = this.world.scene.fog;
+    if (fog?.isFogExp2) {
+      const base = this.mobile ? 0.018 : 0.012;
+      fog.density = base / Math.max(1, zoom);
+    }
   }
 
   /** PC 활쟁이 화면 안에서만 휠 줌. 모바일은 거리를 바꾸지 않는다. */

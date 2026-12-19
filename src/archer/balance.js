@@ -11,12 +11,12 @@ export function actorScaleFor(mobile) {
   return mobile ? ACTOR_SCALE : PC_ACTOR_SCALE;
 }
 
-/** PC 카메라 거리 배율. 0.5는 2배 줌인, 2는 2배 줌아웃. */
-export const CAMERA_ZOOM_MIN = 0.5;
-export const CAMERA_ZOOM_MAX = 2;
+/** PC 카메라 거리 배율. 0.1은 10배 줌인, 10은 10배 줌아웃. */
+export const CAMERA_ZOOM_MIN = 0.1;
+export const CAMERA_ZOOM_MAX = 10;
 
-/** 휠 100px(마우스 한 칸)마다 거리가 약 12% 변한다. 양수는 줌아웃. */
-const WHEEL_ZOOM_PER_PIXEL = 0.00115;
+/** 휠 100px(마우스 한 칸)마다 거리가 약 26% 변한다. 1→10배는 약 10칸. 양수는 줌아웃. */
+const WHEEL_ZOOM_PER_PIXEL = 0.0023;
 
 export function clampCameraZoom(zoom) {
   const value = Number.isFinite(zoom) ? zoom : 1;
@@ -32,7 +32,7 @@ export function cameraDistanceScale(mobile, zoom) {
   return clampCameraZoom(zoom);
 }
 
-/** deltaY 가 0이 아니면 줌을 바꾸고, 0.5~2 밖으로 나가지 않는다. */
+/** deltaY 가 0이 아니면 줌을 바꾸고, CAMERA_ZOOM_MIN~MAX 밖으로 나가지 않는다. */
 export function cameraZoomFromWheel(zoom, deltaY) {
   const current = clampCameraZoom(zoom);
   if (!Number.isFinite(deltaY) || deltaY === 0) return current;
