@@ -20,6 +20,14 @@ if not exist "node_modules\" (
   )
 )
 
+echo [RUN] Checking for an existing Armory Forge dev server...
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0tools\stop_dev_server.ps1"
+if errorlevel 1 (
+  echo [ERROR] Could not stop the existing dev server.
+  pause
+  exit /b 1
+)
+
 echo [RUN] Starting Armory Forge (browser opens automatically; default http://localhost:5173) ...
 echo       Close this window or press Ctrl+C to stop.
 call npm run dev -- --open

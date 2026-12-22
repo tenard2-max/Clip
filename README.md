@@ -19,7 +19,7 @@ npm run dev
 
 Windows에서는 더블클릭으로도 실행할 수 있습니다.
 
-- `run.bat` — 첫 실행 시 `npm install` 후 개발 서버를 띄우고 브라우저를 엽니다.
+- `run.bat` — 첫 실행 시 `npm install` 후 개발 서버를 띄우고 브라우저를 엽니다. 같은 프로젝트의 개발 서버가 이미 있으면 그 서버를 종료한 뒤 다시 시작합니다.
 - `run_picker.bat` — 캐릭터 피커(Streamlit, `http://localhost:8501`)를 실행합니다. streamlit이 없으면 자동 설치합니다.
 
 ## 조작
