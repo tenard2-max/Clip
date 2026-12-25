@@ -47,7 +47,7 @@ export const MIN_FIRE_INTERVAL = 1 / 24;
 
 export const UPGRADE_DEFS = [
   { id: 'multishot', name: '다중 사격', desc: '화살이 부채꼴로 갈라집니다' },
-  { id: 'pierce', name: '관통', desc: '화살이 적을 그대로 통과합니다' },
+  { id: 'pierce', name: '관통', desc: '화살이 적을 통과하고 피해가 30% 오릅니다' },
   { id: 'firerate', name: '빠른 시위', desc: '발사 간격이 짧아집니다' },
   { id: 'burn', name: '화염 화살', desc: '맞은 적이 더 오래, 더 세게 탑니다' },
   { id: 'heal', name: '응급 처치', desc: '체력을 크게 회복합니다' },
@@ -100,8 +100,15 @@ export function grantDebugStacks(run) {
   return run;
 }
 
+/** 관통 1스택마다 화살 피해 +30%. 관통으로 맞히는 모든 적에게 같은 피해가 들어간다. */
+export const PIERCE_DAMAGE_PER_STACK = 0.3;
+
+export function pierceDamageMul(stacks) {
+  return 1 + Math.max(0, stacks || 0) * PIERCE_DAMAGE_PER_STACK;
+}
+
 export function arrowDamage(run) {
-  return 11 + (run.damage || 0) * 4;
+  return (11 + (run.damage || 0) * 4) * pierceDamageMul(run.pierce);
 }
 
 /**
@@ -222,7 +229,11 @@ export function currentText(run, id) {
     const overlap = plan.overlap > 0 ? ` · 화면 12발 (12+${plan.overlap} 겹침)` : '';
     return `현재 x${stack} · 화살 ${plan.total}발${overlap}`;
   }
-  if (id === 'pierce') return stack ? `현재 x${stack} · 추가 관통 ${stack}` : '현재 관통 없음';
+  if (id === 'pierce') {
+    return stack
+      ? `현재 x${stack} · 추가 관통 ${stack} · 피해 +${Math.round(stack * PIERCE_DAMAGE_PER_STACK * 100)}%`
+      : '현재 관통 없음';
+  }
   if (id === 'burn') {
     const burn = burnProfile(stack);
     return burn ? `현재 x${stack} · 초당 ${round1(burn.dps)}, ${round1(burn.duration)}초` : '현재 화염 없음';
@@ -253,7 +264,9 @@ export function nextText(run, id) {
     const overlap = plan.overlap > 0 ? ` · (12+${plan.overlap} 겹침)` : '';
     return `다음 x${next}: 화살 ${plan.total}발${overlap}`;
   }
-  if (id === 'pierce') return `다음 x${next}: 적을 ${next}명 더 관통`;
+  if (id === 'pierce') {
+    return `다음 x${next}: 적을 ${next}명 더 관통 · 피해 +${Math.round(next * PIERCE_DAMAGE_PER_STACK * 100)}%`;
+  }
   if (id === 'burn') {
     const burn = burnProfile(next);
     return `다음 x${next}: 초당 ${round1(burn.dps)}, ${round1(burn.duration)}초`;

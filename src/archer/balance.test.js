@@ -147,6 +147,7 @@ test('강화는 피해·연사·체력에 반영되고 상한 없이 쌓인다',
   assert.equal(run.hp, 124);
   for (let i = 0; i < 12; i += 1) applyUpgrade(run, 'pierce');
   assert.equal(run.pierce, 12);
+  assert.equal(arrowDamage(run), 15 * (1 + 12 * 0.3));
   for (let i = 0; i < 8; i += 1) applyUpgrade(run, 'burn');
   assert.equal(run.burn, 8);
 });
@@ -181,6 +182,7 @@ test('다중 사격 15발은 12발만 보이고 3발이 겹친다', () => {
   assert.match(currentText(stacked, 'multishot'), /x14/);
   assert.match(currentText(stacked, 'burn'), /x3/);
   assert.match(nextText(stacked, 'pierce'), /3명/);
+  assert.match(nextText(stacked, 'pierce'), /\+90%/);
   assert.match(nextText(stacked, 'multishot'), /12\+4 겹침/);
   assert.match(currentText(stacked, 'leech'), /피흡|%/);
   assert.match(nextText(stacked, 'range'), /사거리/);
